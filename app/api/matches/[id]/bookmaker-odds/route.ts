@@ -93,6 +93,35 @@ export async function GET(
   const { id } = await params;
 
   try {
+    // Provider budget. The sources below run one after another and each is a
+    // separate network round-trip, so a single slow provider could previously
+    // push this response past the reverse-proxy timeout: the browser got no
+    // JSON at all and the panel rendered "no odds", even though earlier
+    // sources had already returned prices. Every provider now runs inside the
+    // remaining budget and a failure yields an empty list instead of aborting
+    // the whole handler.
+    const startedAt = Date.now();
+    const PROVIDER_BUDGET_MS = 12_000;
+    const budgetLeft = () => PROVIDER_BUDGET_MS - (Date.now() - startedAt);
+    const guarded = async <T,>(
+      label: string,
+      run: () => Promise<T>,
+      fallback: T,
+      maxMs: number,
+    ): Promise<T> => {
+      const wait = Math.min(maxMs, budgetLeft());
+      if (wait < 250) return fallback;
+      try {
+        return await Promise.race([
+          run(),
+          new Promise<T>(resolve => setTimeout(() => resolve(fallback), wait)),
+        ]);
+      } catch (err) {
+        console.warn(`[bookmaker-odds] ${label} failed:`, err);
+        return fallback;
+      }
+    };
+
     const match = await getMatchById(id);
     if (!match) {
       return NextResponse.json({ error: 'Match not found' }, { status: 404 });
@@ -122,11 +151,16 @@ export async function GET(
 
     // ── Source 1: SGO (SportsGameOdds) ──────────────────────────────────────
     // Best multi-book coverage when SPORTSGAMEODDS_API_KEY is configured.
-    let lines = await getSgoBookmakerLines(
-      match.homeTeam.name,
-      match.awayTeam.name,
-      isoKickoff,
-      hasDraw,
+    let lines = await guarded(
+      'sportsgameodds',
+      () => getSgoBookmakerLines(
+        match.homeTeam.name,
+        match.awayTeam.name,
+        isoKickoff,
+        hasDraw,
+      ),
+      [],
+      6_000,
     );
 
     // ── Source 2: ESPN embedded odds ─────────────────────────────────────────
@@ -180,15 +214,22 @@ export async function GET(
 
     // ── Source 3: TheOddsAPI h2h ─────────────────────────────────────────────
     // Covers ALL sports (tennis, basketball, cricket, NHL, NFL, MMA, rugby…).
-    if (lines.length === 0) {
+    // Also tops up a thin SGO line set (one or two books) rather than only
+    // running when every earlier source was completely empty.
+    if (lines.length < 3) {
       const leagueName = match.league?.name ?? match.league?.slug ?? '';
-      const theoddsLines = await getTheOddsApiMatchLines(
-        match.homeTeam.name,
-        match.awayTeam.name,
-        isoKickoff,
-        sportSlug,
-        hasDraw,
-        leagueName,
+      const theoddsLines = await guarded(
+        'the-odds-api',
+        () => getTheOddsApiMatchLines(
+          match.homeTeam.name,
+          match.awayTeam.name,
+          isoKickoff,
+          sportSlug,
+          hasDraw,
+          leagueName,
+        ),
+        [],
+        5_000,
       );
       mergeBookmakerLines(lines, theoddsLines);
     }
@@ -254,21 +295,29 @@ export async function GET(
     // Covers ALL sports including cricket. Cross-references ESPN matches by
     // team name + kickoff time when the match ID isn't a SofaScore ID.
     if (lines.length === 0) {
-      let ssEventId = extractSofaScoreEventId(match.id);
+      let ssEventId: number | null = extractSofaScoreEventId(match.id);
 
       if (ssEventId === null && kickoffMs) {
-        try {
-          ssEventId = await findSofaScoreEventId(
+        ssEventId = await guarded(
+          'sofascore-event-lookup',
+          () => findSofaScoreEventId(
             match.homeTeam.name,
             match.awayTeam.name,
             kickoffMs,
             sportSlug,
-          );
-        } catch { /* silent */ }
+          ),
+          null,
+          4_000,
+        );
       }
 
       if (ssEventId !== null) {
-        const ssLines = await getSofaScoreOdds(ssEventId, hasDraw);
+        const ssLines = await guarded(
+          'sofascore-odds',
+          () => getSofaScoreOdds(ssEventId as number, hasDraw),
+          [],
+          4_000,
+        );
         mergeBookmakerLines(lines, ssLines);
       }
     }
@@ -276,12 +325,17 @@ export async function GET(
     // ── Source 7: SharpAPI ──────────────────────────────────────────────────
     // Last resort when all other bookmaker sources are empty.
     if (lines.length === 0) {
-      const sharpLines = await getSharpApiBookmakerLines(
-        match.homeTeam.name,
-        match.awayTeam.name,
-        isoKickoff,
-        hasDraw,
-        sportSlug,
+      const sharpLines = await guarded(
+        'sharpapi',
+        () => getSharpApiBookmakerLines(
+          match.homeTeam.name,
+          match.awayTeam.name,
+          isoKickoff,
+          hasDraw,
+          sportSlug,
+        ),
+        [],
+        4_000,
       );
       mergeBookmakerLines(lines, sharpLines);
     }

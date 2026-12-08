@@ -4803,6 +4803,30 @@ async function buildRealOddsIndex(): Promise<Map<string, { odds: MatchOdds; mark
     }
   }
 
+  // The Odds API can be configured and still yield nothing: the monthly free
+  // quota is exhausted, or the first batch rate-limits and the loop breaks
+  // immediately. When that happened the index stayed empty and every match
+  // card rendered without odds, even though SportsGameOdds had a working key.
+  // Fall back to the SportsGameOdds bulk index (and merge it in when the Odds
+  // API index is only partial because the quota ran out mid-way).
+  if (index.size === 0 || isTheOddsApiQuotaExhausted()) {
+    try {
+      const sgoFallback = await buildSgoOddsIndexFallback();
+      let added = 0;
+      for (const [key, value] of sgoFallback) {
+        if (!index.has(key)) {
+          index.set(key, value);
+          added++;
+        }
+      }
+      if (added > 0) {
+        console.log(`[odds] TheOddsAPI index empty/partial — SportsGameOdds filled ${Math.round(added / 2)} fixtures`);
+      }
+    } catch (err) {
+      console.warn('[odds] SportsGameOdds fallback failed:', err);
+    }
+  }
+
   // Supplement with SharpAPI odds (DraftKings + FanDuel) — fills gaps for any
   // match not already covered by The Odds API or SportsGameOdds.
   try {
@@ -4828,12 +4852,132 @@ async function buildRealOddsIndex(): Promise<Map<string, { odds: MatchOdds; mark
   // Persist so the match details route can look up extra AH lines without
   // triggering a fresh API call.
   _lastRealOddsIndex = index;
+  _looseOddsIndex = buildLooseOddsIndex(index);
 
   return index;
 }
 
 // Module-level cache — written by buildRealOddsIndex, read by getOddsIndexMarketsForMatch.
-let _lastRealOddsIndex: Map<string, { odds: MatchOdds; markets: Market[]; eventId?: string; sportKey?: string }> | null = null;
+type RealOddsIndexEntry = {
+  odds: MatchOdds;
+  markets: Market[];
+  eventId?: string;
+  sportKey?: string;
+};
+let _lastRealOddsIndex: Map<string, RealOddsIndexEntry> | null = null;
+
+// ── Loose odds index ─────────────────────────────────────────────────────────
+// The primary index key is `<home>_<away>_<UTС date>` built from each provider's
+// own team spelling. Provider spellings drift ("Man United" vs "Manchester
+// United", "Brighton" vs "Brighton & Hove Albion"), so an exact-key join drops
+// odds for those fixtures entirely — that is why odds appeared for most matches
+// but not all of them, and why the gap moved around between refreshes.
+// This secondary index keys the same entries by short name prefixes/suffixes so
+// a lookup can still resolve them. A loose key is trusted only when it resolves
+// to exactly one fixture on that date: ambiguous keys are ignored rather than
+// attaching the wrong prices to a match.
+let _looseOddsIndex: Map<string, RealOddsIndexEntry[]> = new Map();
+
+function oddsNameFragments(normalized: string): string[] {
+  if (normalized.length < 4) return [];
+  if (normalized.length < 7) return [`w${normalized}`];
+  return [`p${normalized.slice(0, 6)}`, `s${normalized.slice(-6)}`];
+}
+
+function looseOddsKeys(homeNorm: string, awayNorm: string, dateKey: string): string[] {
+  const homeFragments = oddsNameFragments(homeNorm);
+  const awayFragments = oddsNameFragments(awayNorm);
+  if (homeFragments.length === 0 || awayFragments.length === 0) return [];
+  const keys: string[] = [];
+  for (const h of homeFragments) {
+    for (const a of awayFragments) keys.push(`${h}_${a}_${dateKey}`);
+  }
+  return keys;
+}
+
+function buildLooseOddsIndex(index: Map<string, RealOddsIndexEntry>): Map<string, RealOddsIndexEntry[]> {
+  const loose = new Map<string, RealOddsIndexEntry[]>();
+  const seenEntries = new Set<RealOddsIndexEntry>();
+  for (const [key, entry] of index) {
+    if (!entry || seenEntries.has(entry)) continue;
+    seenEntries.add(entry);
+    const parts = key.split('_');
+    if (parts.length !== 3) continue;
+    const [homeNorm, awayNorm, dateKey] = parts;
+    const keys = [
+      ...looseOddsKeys(homeNorm, awayNorm, dateKey),
+      ...looseOddsKeys(awayNorm, homeNorm, dateKey),
+    ];
+    for (const looseKey of keys) {
+      const bucket = loose.get(looseKey);
+      if (bucket) bucket.push(entry);
+      else loose.set(looseKey, [entry]);
+    }
+  }
+  return loose;
+}
+
+function oddsDateKeys(kickoff: unknown): string[] {
+  const ms = kickoff instanceof Date
+    ? kickoff.getTime()
+    : new Date(kickoff as string).getTime();
+  if (!Number.isFinite(ms)) return [];
+  // A kickoff close to midnight UTC can land on the previous/next provider date.
+  const keys = [0, -1, 1].map(offset => new Date(ms + offset * 86_400_000).toISOString().slice(0, 10));
+  return Array.from(new Set(keys));
+}
+
+/**
+ * Resolve a fixture to its provider odds: exact key first, then a unique loose
+ * match. Read-only cache access — never triggers a network request.
+ */
+export function lookupRealOddsEntry(
+  homeTeam: string,
+  awayTeam: string,
+  kickoff: unknown,
+): RealOddsIndexEntry | null {
+  const index = _lastRealOddsIndex;
+  if (!index || index.size === 0) return null;
+  const homeNorm = normalizeTeamName(homeTeam ?? '');
+  const awayNorm = normalizeTeamName(awayTeam ?? '');
+  if (!homeNorm || !awayNorm) return null;
+
+  const dateKeys = oddsDateKeys(kickoff);
+  for (const dateKey of dateKeys) {
+    const exact = index.get(`${homeNorm}_${awayNorm}_${dateKey}`);
+    if (exact) return exact;
+  }
+
+  if (_looseOddsIndex.size > 0) {
+    for (const dateKey of dateKeys) {
+      for (const looseKey of looseOddsKeys(homeNorm, awayNorm, dateKey)) {
+        const bucket = _looseOddsIndex.get(looseKey);
+        if (bucket && bucket.length === 1) return bucket[0];
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Attach provider odds to cached fixtures that were snapshotted without them.
+ * The all-matches snapshot is persisted for up to an hour, so a refresh that
+ * ran while the odds index was empty used to keep serving odds-free fixtures
+ * for the rest of that window.
+ */
+function enrichCachedMatchesWithOdds(matches: UnifiedMatch[]): UnifiedMatch[] {
+  if (!_lastRealOddsIndex || _lastRealOddsIndex.size === 0 || matches.length === 0) return matches;
+  for (const match of matches) {
+    if (match.odds) continue;
+    const real = lookupRealOddsEntry(match.homeTeam?.name, match.awayTeam?.name, match.kickoffTime);
+    if (!real) continue;
+    match.odds = real.odds;
+    const existingKeys = new Set(real.markets.map(m => m.key));
+    const otherMarkets = (match.markets || []).filter(m => !existingKeys.has(m.key));
+    match.markets = [...real.markets, ...otherMarkets];
+  }
+  return matches;
+}
 
 /**
  * Look up a match in the last-built real-odds index and return its markets
@@ -5468,20 +5612,20 @@ export async function getAllMatches(): Promise<UnifiedMatch[]> {
       g_allMatchesCache.promise,
       new Promise(r => setTimeout(r, 8_000)),
     ]);
-    if (g_allMatchesCache.data) return g_allMatchesCache.data;
+    if (g_allMatchesCache.data) return enrichCachedMatchesWithOdds(g_allMatchesCache.data);
   }
 
   const age = Date.now() - g_allMatchesCache.ts;
 
   // Layer 1: In-memory fresh — return immediately (sub-ms)
   if (g_allMatchesCache.data && age < ALLMATCHES_CACHE_TTL) {
-    return g_allMatchesCache.data;
+    return enrichCachedMatchesWithOdds(g_allMatchesCache.data);
   }
 
   // Layer 2: In-memory stale — return immediately, refresh in background
   if (g_allMatchesCache.data && age < ALLMATCHES_STALE_TTL) {
     _triggerBackgroundRefresh();
-    return g_allMatchesCache.data;
+    return enrichCachedMatchesWithOdds(g_allMatchesCache.data);
   }
 
   // Layer 3: Memory empty — try MySQL (< 50ms, survives restarts)
@@ -5493,7 +5637,7 @@ export async function getAllMatches(): Promise<UnifiedMatch[]> {
       // Stamp with NOW so Layer 1/2 serve the next 90s from memory.
       g_allMatchesCache.ts   = Date.now();
       _triggerBackgroundRefresh();
-      return dbResult.data;
+      return enrichCachedMatchesWithOdds(dbResult.data);
     }
     // DB cache is too old (> 4h) — fall through to live fetch
     console.log(`[matches] DB cache is ${Math.round(dbAge / 60000)}min old — skipping, fetching live`);
@@ -5508,7 +5652,7 @@ export async function getAllMatches(): Promise<UnifiedMatch[]> {
       // Stamp with NOW so the next 90s of requests are served from memory.
       g_allMatchesCache.ts   = Date.now();
       _triggerBackgroundRefresh();
-      return fileResult.data;
+      return enrichCachedMatchesWithOdds(fileResult.data);
     }
     // File cache is too old (> 4h) — fall through to live fetch
     console.log(`[matches] file cache is ${Math.round(fileAge / 60000)}min old — skipping, fetching live`);
@@ -5541,7 +5685,7 @@ export async function getAllMatches(): Promise<UnifiedMatch[]> {
       }
     } catch { /* non-fatal */ }
   }
-  return g_allMatchesCache.data ?? [];
+  return enrichCachedMatchesWithOdds(g_allMatchesCache.data ?? []);
 }
 
 async function _fetchAllMatches(): Promise<UnifiedMatch[]> {
@@ -5959,10 +6103,7 @@ async function _fetchAllMatches(): Promise<UnifiedMatch[]> {
       for (const match of result.value) {
         // Try to enrich with real bookmaker odds
         if (realOddsIndex.size > 0) {
-          const homeNorm = normalizeTeamName(match.homeTeam.name);
-          const awayNorm = normalizeTeamName(match.awayTeam.name);
-          const dateKey = new Date(match.kickoffTime).toISOString().split('T')[0];
-          const real = realOddsIndex.get(`${homeNorm}_${awayNorm}_${dateKey}`);
+          const real = lookupRealOddsEntry(match.homeTeam.name, match.awayTeam.name, match.kickoffTime);
           if (real) {
             match.odds = real.odds;
             // Merge real markets in front of generated markets, dedupe by key
@@ -6025,10 +6166,7 @@ async function _fetchAllMatches(): Promise<UnifiedMatch[]> {
       // "Spanish La Liga" (TSDB) merges into the same group as "La Liga" (ESPN).
       canonicalizeLeague(match);
       if (realOddsIndex.size > 0) {
-        const homeNorm = normalizeTeamName(match.homeTeam.name);
-        const awayNorm = normalizeTeamName(match.awayTeam.name);
-        const dateKey = new Date(match.kickoffTime).toISOString().split('T')[0];
-        const real = realOddsIndex.get(`${homeNorm}_${awayNorm}_${dateKey}`);
+        const real = lookupRealOddsEntry(match.homeTeam.name, match.awayTeam.name, match.kickoffTime);
         if (real) {
           match.odds = real.odds;
           match.markets = real.markets;

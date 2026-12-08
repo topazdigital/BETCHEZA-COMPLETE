@@ -102,9 +102,15 @@ export function BookmakerOddsStrip({ matchId, matchSlug, hasDraw }: BookmakerOdd
     open ? `/api/matches/${matchId}/bookmaker-odds` : null,
     fetcher,
     {
-      refreshInterval: open ? 60_000 : 0,
+      // Retry an empty snapshot quickly: the first odds request for a match can
+      // land before providers have prices, and a long dedupe window left the
+      // strip blank until the user re-opened it.
+      refreshInterval: (latest) => {
+        if (!open) return 0;
+        return latest?.lines?.length ? 60_000 : 20_000;
+      },
       revalidateOnFocus: true,
-      dedupingInterval: 5_000,
+      dedupingInterval: 10_000,
     },
   );
 

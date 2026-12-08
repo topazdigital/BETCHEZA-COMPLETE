@@ -208,9 +208,19 @@ export function SgoOddsPanel({
     shouldFetch ? `/api/matches/${matchId}/bookmaker-odds` : null,
     fetcher,
     {
-      revalidateOnFocus: false,
-      refreshInterval:   isLiveClient ? 60_000 : 300_000,
-      dedupingInterval:  isLiveClient ? 60_000 : 300_000,
+      // An empty snapshot used to stay pinned for five minutes. The first
+      // request often lands while the provider cache is cold or a provider
+      // lookup times out, and SWR then showed "No odds available yet" until
+      // the long dedupe window expired. Keep prices on the slow cadence, but
+      // retry empty responses quickly.
+      revalidateOnFocus: true,
+      refreshInterval: (latest) => {
+        if (latest?.lines?.length) return isLiveClient ? 60_000 : 300_000;
+        return 20_000;
+      },
+      dedupingInterval: 10_000,
+      shouldRetryOnError: true,
+      errorRetryInterval: 10_000,
     },
   );
 

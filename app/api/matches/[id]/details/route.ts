@@ -1520,6 +1520,35 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       console.warn('[match details] Pinnacle merge failed:', err);
     }
 
+    // ── Consensus odds fallback ────────────────────────────────────────────────
+    // Per-bookmaker lines can exist (SGO / Pinnacle) while the consensus odds
+    // object stays empty because the ESPN summary timed out and the match-list
+    // record carried no odds. The page gates its whole odds bar on match.odds,
+    // so that combination rendered as "no odds" even though real bookmaker
+    // prices were available. Derive a consensus object from the real lines.
+    const bookmakerOddsConsensus = (() => {
+      const usable = (bookmakerOdds as Array<{ bookmaker?: string; home?: number; draw?: number; away?: number }>)
+        .filter(line => typeof line.home === 'number' && typeof line.away === 'number'
+          && line.home > 1 && line.away > 1);
+      if (usable.length === 0) return null;
+      const bestPrice = (pick: 'home' | 'draw' | 'away'): number | undefined => {
+        const prices = usable
+          .map(line => line[pick])
+          .filter((price): price is number => typeof price === 'number' && Number.isFinite(price) && price > 1);
+        return prices.length ? Math.max(...prices) : undefined;
+      };
+      const home = bestPrice('home');
+      const away = bestPrice('away');
+      if (!home || !away) return null;
+      return {
+        home,
+        draw: hasDraw ? bestPrice('draw') : undefined,
+        away,
+        bookmaker: usable[0]?.bookmaker || 'Market',
+      };
+    })();
+    const displayOdds = finalOdds ?? bookmakerOddsConsensus;
+
     // ── SofaScore cross-reference for ESPN matches when summary is null ────────
     // If this is an ESPN match and we got no summary (ESPN timeout/circuit open),
     // try to find and fetch SofaScore event details as a full fallback.
@@ -1701,7 +1730,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         period: match.period,
         league: responseLeague,
         sport: match.sport,
-        odds: finalOdds,
+        odds: displayOdds,
         oddsIsComputed: false,
         markets: finalMarkets,
         venue,
@@ -1723,7 +1752,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       matchEvents,
       segmentBreakdown,
       teamStats,
-      hasRealOdds: !!realOdds,
+      hasRealOdds: !!displayOdds,
       hasLineups: !!lineups,
       hasStandings: !!standings,
       hasH2H: !!h2h && h2h.length > 0,
