@@ -4488,7 +4488,7 @@ const TEAM_NAME_ALIASES: Record<string, string> = {
 };
 
 // Normalize team name for fuzzy matching
-function normalizeTeamName(name: string): string {
+export function normalizeTeamName(name: string): string {
   const stripped = name
     .toLowerCase()
     .replace(/\b(fc|cf|sc|afc|cfc|acf|ac|as|ss|bsc|fk|sk|rc|club|the)\b/g, '')
@@ -4847,6 +4847,29 @@ async function buildRealOddsIndex(): Promise<Map<string, { odds: MatchOdds; mark
     }
   } catch (e) {
     console.warn('[SharpAPI] odds supplement failed:', e);
+  }
+
+  // Free, keyless fallback: SofaScore odds through the CF Worker proxy.
+  // Only runs when the keyed sources left the index thin — SportsGameOdds
+  // rate-limits on the free plan (429) and The Odds API quota can be gone for
+  // a whole billing cycle, which is exactly how the list ends up with no odds.
+  if (index.size < 40) {
+    try {
+      const { buildSofaScoreOddsIndex } = await import('@/lib/api/sofascore-odds');
+      const sofaIndex = await buildSofaScoreOddsIndex();
+      let filled = 0;
+      for (const [key, value] of sofaIndex) {
+        if (!index.has(key)) {
+          index.set(key, value);
+          filled++;
+        }
+      }
+      if (filled > 0) {
+        console.log(`[SofaScoreOdds] Added ${Math.round(filled / 2)} fixtures to the odds index`);
+      }
+    } catch (err) {
+      console.warn('[SofaScoreOdds] index build failed:', err);
+    }
   }
 
   // Persist so the match details route can look up extra AH lines without

@@ -1406,10 +1406,46 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // lookup may be unavailable while the list cache still has totals,
     // handicaps, BTTS, and alternate lines.
     const cachedMatchMarkets = (match.markets || []).filter(m => !m.isDerived);
-    const realMarketGroups = [
+    const preliminaryGroups = [
       (summaryMarkets || []).filter(m => !m.isDerived),
       sgoMarkets,
       sharpMarkets,
+      cachedMatchMarkets,
+    ];
+
+    // Full market book only when the page is sparse. SofaScore returns every
+    // market for an event in a single request, but that is one call per
+    // fixture, so a page that already has a rich set (ESPN + SGO + SharpAPI +
+    // the odds index) must not pay for it. Below the threshold we spend one
+    // extra request to fill the rest of the book in.
+    const SS_MARKET_BOOK_THRESHOLD = 8;
+    const preliminaryMarketCount = mergeDetailMarkets(...preliminaryGroups).length;
+    const ssMarketBookWanted = preliminaryMarketCount < SS_MARKET_BOOK_THRESHOLD
+      && !['finished', 'postponed', 'cancelled'].includes(match.status);
+    const ssBookmakerMarkets: DetailMarket[] = ssMarketBookWanted
+      ? await settleWithin(
+          (async () => {
+            const { findSofaScoreEventId } = await import('@/lib/api/sofascore');
+            const { getSofaScoreMarkets } = await import('@/lib/api/sofascore-odds');
+            const ssSportSlug = match.sport?.slug === 'soccer' ? 'football' : (match.sport?.slug || 'football');
+            const evId = ssEventId ?? await findSofaScoreEventId(
+              match.homeTeam.name,
+              match.awayTeam.name,
+              new Date(isoKickoff).getTime(),
+              ssSportSlug,
+            );
+            if (!evId) return [];
+            const result = await getSofaScoreMarkets(evId, hasDraw);
+            return (result?.markets ?? []).filter(m => !m.isDerived);
+          })().catch(() => []),
+          [],
+          6_000,
+        )
+      : [];
+
+    const realMarketGroups = [
+      ...preliminaryGroups.slice(0, 3),
+      ssBookmakerMarkets,
       cachedMatchMarkets,
     ];
 
