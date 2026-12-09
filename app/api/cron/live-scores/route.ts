@@ -329,17 +329,22 @@ export async function GET(req: NextRequest) {
  */
 const MARKET_WARM_SWEEP_MS = 5 * 60_000;
 // Warm every fixture a visitor is likely to open today, not only the next few.
-// A book that is already rich is skipped, so each sweep advances down the list.
 // SharpAPI's free plan allows 12 requests a minute and the warm sweep shares
-// that budget with page requests. Eight fixtures fit; twelve made the sweep
-// starve the pages it was meant to help.
-const MARKET_WARM_LIMIT = 8;
+// that budget with page requests. Background requests give their slot back to a
+// visitor, so the sweep can cover a dozen fixtures per run without delaying a
+// page.
+const MARKET_WARM_LIMIT = 12;
 const MARKET_WARM_HORIZON_MS = 8 * 3_600_000;
 const MARKET_WARM_MIN_MARKETS = 8;
 const gMarketWarm = globalThis as {
   __marketWarmLastSweep?: number;
   __marketWarmRunning?: boolean;
+  /** matchId → last warm attempt, so a fixture without a full book is not retried every sweep. */
+  __marketWarmTried?: Map<string, number>;
 };
+if (!gMarketWarm.__marketWarmTried) gMarketWarm.__marketWarmTried = new Map();
+const warmTried = gMarketWarm.__marketWarmTried;
+const MARKET_WARM_RETRY_MS = 30 * 60_000;
 
 async function warmUpcomingMarketBooks(allMatches: Awaited<ReturnType<typeof getAllMatches>>) {
   if (gMarketWarm.__marketWarmRunning) return;
@@ -347,33 +352,56 @@ async function warmUpcomingMarketBooks(allMatches: Awaited<ReturnType<typeof get
   const last = gMarketWarm.__marketWarmLastSweep || 0;
   if (now - last < MARKET_WARM_SWEEP_MS) return;
 
-  const window = allMatches
-    .map(match => ({ match, kickoff: new Date(match.kickoffTime).getTime() }))
-    .filter(({ match, kickoff }) => {
-      const status = (match.status || '').toLowerCase();
-      if (!['scheduled', 'live', 'in_progress', 'halftime'].includes(status)) return false;
-      return Number.isFinite(kickoff) && kickoff > now - 3 * 3_600_000 && kickoff < now + MARKET_WARM_HORIZON_MS;
-    })
-    .sort((a, b) => a.kickoff - b.kickoff)
-    .slice(0, MARKET_WARM_LIMIT);
-
-  if (window.length === 0) return;
-  gMarketWarm.__marketWarmLastSweep = now;
-  gMarketWarm.__marketWarmRunning = true;
-
   try {
     const { warmMarketBook, hasRichMarketBook } = await import('@/lib/markets/market-book');
-    for (const { match } of window) {
-      const input = {
-        matchId: match.id,
-        homeTeam: match.homeTeam.name,
-        awayTeam: match.awayTeam.name,
-        kickoffTime: match.kickoffTime,
-        sportSlug: match.sport?.slug || 'football',
-        hasDraw: match.odds?.draw !== undefined || !['basketball', 'baseball', 'tennis', 'mma'].includes(match.sport?.slug || ''),
-      };
+
+    const candidates = allMatches
+      .map(match => ({ match, kickoff: new Date(match.kickoffTime).getTime() }))
+      .filter(({ match, kickoff }) => {
+        const status = (match.status || '').toLowerCase();
+        if (!['scheduled', 'live', 'in_progress', 'halftime'].includes(status)) return false;
+        return Number.isFinite(kickoff) && kickoff > now - 3 * 3_600_000 && kickoff < now + MARKET_WARM_HORIZON_MS;
+      })
+      .sort((a, b) => a.kickoff - b.kickoff)
+      .map(({ match }) => ({
+        match,
+        input: {
+          matchId: match.id,
+          homeTeam: match.homeTeam.name,
+          awayTeam: match.awayTeam.name,
+          kickoffTime: match.kickoffTime,
+          sportSlug: match.sport?.slug || 'football',
+          hasDraw: match.odds?.draw !== undefined || !['basketball', 'baseball', 'tennis', 'mma'].includes(match.sport?.slug || ''),
+          priority: 'background' as const,
+        },
+      }));
+
+    // Skip a rich book and skip a fixture that was tried recently, BEFORE the
+    // limit is applied. Slicing first kept the sweep on the same next few
+    // fixtures forever, so every later fixture stayed at three markets.
+    const window = candidates
+      .filter(({ match, input }) => {
+        if (hasRichMarketBook(input, MARKET_WARM_MIN_MARKETS)) return false;
+        const tried = warmTried.get(match.id) || 0;
+        return now - tried > MARKET_WARM_RETRY_MS;
+      })
+      .slice(0, MARKET_WARM_LIMIT);
+
+    if (window.length === 0) return;
+    gMarketWarm.__marketWarmLastSweep = now;
+    gMarketWarm.__marketWarmRunning = true;
+
+    for (const { match, input } of window) {
+      warmTried.set(match.id, now);
       if (hasRichMarketBook(input, MARKET_WARM_MIN_MARKETS)) continue;
       await warmMarketBook(input);
+    }
+
+    // Keep the attempt map small on a long-running server.
+    if (warmTried.size > 500) {
+      for (const [id, ts] of warmTried) {
+        if (now - ts > 12 * 3_600_000) warmTried.delete(id);
+      }
     }
   } catch (err) {
     console.warn('[live-scores] market book warm failed:', err instanceof Error ? err.message : err);

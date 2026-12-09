@@ -32,15 +32,39 @@ const CACHE_TTL_MS = 30 * 60 * 1000;
 const MIN_REQUEST_GAP_MS = 5_200;
 const MAX_QUEUE_WAIT_MS = 15_000;
 let _nextSlotAt = 0;
+// A visitor request must never queue behind the warm sweep. The sweep leaves
+// its place as soon as a page request asks for a slot.
+let _interactiveWaiting = 0;
 
-async function takeSlot(): Promise<boolean> {
-  const now = Date.now();
-  const slot = Math.max(now, _nextSlotAt);
-  const wait = slot - now;
-  if (wait > MAX_QUEUE_WAIT_MS) return false;
-  _nextSlotAt = slot + MIN_REQUEST_GAP_MS;
-  if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-  return true;
+export type SharpPriority = 'interactive' | 'background';
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function takeSlot(priority: SharpPriority = 'interactive'): Promise<boolean> {
+  if (priority === 'background') {
+    const deadline = Date.now() + MAX_QUEUE_WAIT_MS;
+    while (Date.now() < _nextSlotAt) {
+      // A page needs this slot: give it up and try again on the next sweep.
+      if (_interactiveWaiting > 0 || Date.now() > deadline) return false;
+      await sleep(250);
+    }
+    _nextSlotAt = Math.max(Date.now(), _nextSlotAt) + MIN_REQUEST_GAP_MS;
+    return true;
+  }
+
+  _interactiveWaiting++;
+  try {
+    const now = Date.now();
+    const slot = Math.max(now, _nextSlotAt);
+    if (slot - now > MAX_QUEUE_WAIT_MS) return false;
+    _nextSlotAt = slot + MIN_REQUEST_GAP_MS;
+    if (slot > now) await sleep(slot - now);
+    return true;
+  } finally {
+    _interactiveWaiting--;
+  }
 }
 
 // ── Circuit breaker ───────────────────────────────────────────────────────────
@@ -122,6 +146,7 @@ interface SharpApiCollection<T> {
 async function sharpFetch<T>(
   path: string,
   params: Record<string, string> = {},
+  priority: SharpPriority = 'interactive',
 ): Promise<T | null> {
   if (isCircuitOpen()) return null;
 
@@ -131,7 +156,7 @@ async function sharpFetch<T>(
   const url = new URL(`${BASE}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
 
-  if (!(await takeSlot())) return null;
+  if (!(await takeSlot(priority))) return null;
   if (isCircuitOpen()) return null;
 
   try {
@@ -400,7 +425,17 @@ function pickSharpEvent(
     )[0];
 }
 
-async function sharpEventsForDay(dateKey: string, apiSport: string | undefined): Promise<SharpApiEvent[]> {
+/**
+ * Return the events of one sport and day, or `null` when the provider gave no
+ * answer (rate limit, timeout, circuit open). `null` matters: an empty array is
+ * a real answer and may be cached, a missing answer must never be cached as
+ * "this fixture has no event", or that fixture keeps the core markets only.
+ */
+async function sharpEventsForDay(
+  dateKey: string,
+  apiSport: string | undefined,
+  priority: SharpPriority = 'interactive',
+): Promise<SharpApiEvent[] | null> {
   const cacheKey = `sharpapi-day-events:${dateKey}:${apiSport || 'all'}`;
   const cached = getCached<SharpApiEvent[]>(cacheKey);
   if (cached) return cached;
@@ -414,7 +449,7 @@ async function sharpEventsForDay(dateKey: string, apiSport: string | undefined):
       offset: String(page * DAY_EVENTS_PAGE_LIMIT),
     };
     if (apiSport) params.sport = apiSport;
-    const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params);
+    const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params, priority);
     if (result === null) break;
     answered = true;
     const rows = Array.isArray(result.data) ? result.data : [];
@@ -422,18 +457,21 @@ async function sharpEventsForDay(dateKey: string, apiSport: string | undefined):
     if (rows.length < DAY_EVENTS_PAGE_LIMIT) break;
   }
 
-  if (answered) setCached(cacheKey, events, events.length ? DAY_EVENTS_TTL_MS : 2 * 60_000);
+  if (!answered) return null;
+  setCached(cacheKey, events, events.length ? DAY_EVENTS_TTL_MS : 2 * 60_000);
   return events;
 }
 
 async function searchSharpEvents(
   query: string,
   apiSport: string | undefined,
-): Promise<SharpApiEvent[]> {
+  priority: SharpPriority = 'interactive',
+): Promise<SharpApiEvent[] | null> {
   const params: Record<string, string> = { q: query, limit: '200' };
   if (apiSport) params.sport = apiSport;
-  const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params);
-  return Array.isArray(result?.data) ? result.data : [];
+  const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params, priority);
+  if (result === null) return null;
+  return Array.isArray(result.data) ? result.data : [];
 }
 
 // Two callers (the page and the bookmaker lines) ask for the same fixture at
@@ -445,6 +483,7 @@ async function fetchSharpApiEventRowsForMatch(
   awayTeam: string,
   kickoffIso: string,
   sportSlug = 'soccer',
+  priority: SharpPriority = 'interactive',
 ): Promise<SharpApiOddsRow[]> {
   const kickoffMs = new Date(kickoffIso).getTime();
   if (!Number.isFinite(kickoffMs)) return [];
@@ -457,7 +496,7 @@ async function fetchSharpApiEventRowsForMatch(
   const running = _rowsInFlight.get(cacheKey);
   if (running) return running;
 
-  const run = loadSharpApiEventRows(homeTeam, awayTeam, kickoffMs, apiSport, cacheKey)
+  const run = loadSharpApiEventRows(homeTeam, awayTeam, kickoffMs, apiSport, cacheKey, priority)
     .finally(() => _rowsInFlight.delete(cacheKey));
   _rowsInFlight.set(cacheKey, run);
   return run;
@@ -469,28 +508,36 @@ async function loadSharpApiEventRows(
   kickoffMs: number,
   apiSport: string | undefined,
   cacheKey: string,
+  priority: SharpPriority = 'interactive',
 ): Promise<SharpApiOddsRow[]> {
   if (!(await getApiKey('sharp_api_key'))) return [];
 
-  const matchingEvents = async (query: string): Promise<SharpApiEvent[]> =>
-    searchSharpEvents(query, apiSport);
+  // True once any provider request came back. When it stays false the lookup
+  // never really ran (rate limit or timeout), so the empty answer is not cached
+  // and the next caller — the page or the next sweep — tries again.
+  let answered = false;
 
   // Day list first: one request serves every fixture of that date, so the
   // match page and the warm sweep no longer cost a search per team.
   let event: SharpApiEvent | undefined;
   for (const offset of [-1, 0, 1]) {
     const dayKey = new Date(kickoffMs + offset * 86_400_000).toISOString().slice(0, 10);
-    const dayEvents = await sharpEventsForDay(dayKey, apiSport);
+    const dayEvents = await sharpEventsForDay(dayKey, apiSport, priority);
+    if (dayEvents === null) continue;
+    answered = true;
     event = pickSharpEvent(dayEvents, homeTeam, awayTeam, kickoffMs);
     if (event) break;
   }
 
-  // Fallback: the day list can miss a fixture when the sport slug differs.
-  // Two searches at most, each on the team name without a club prefix.
+  // Fallback: the day list can miss a fixture when the sport tier or day list
+  // is truncated. Two searches at most, each on the team name without a club
+  // prefix.
   if (!event?.id) {
     for (const team of [homeTeam, awayTeam]) {
       for (const query of teamQueryVariants(team).slice(0, 2)) {
-        const candidates = await matchingEvents(query);
+        const candidates = await searchSharpEvents(query, apiSport, priority);
+        if (candidates === null) continue;
+        answered = true;
         event = pickSharpEvent(candidates, homeTeam, awayTeam, kickoffMs);
         if (event) break;
       }
@@ -499,6 +546,10 @@ async function loadSharpApiEventRows(
   }
 
   if (!event?.id) {
+    if (!answered) {
+      console.info(`[SharpAPI] No answer for "${homeTeam}" vs "${awayTeam}" — retry later`);
+      return [];
+    }
     console.info(
       `[SharpAPI] No event for "${homeTeam}" vs "${awayTeam}" — page keeps the core markets only`,
     );
@@ -518,8 +569,14 @@ async function loadSharpApiEventRows(
 
   const response = await sharpFetch<SharpApiCollection<SharpApiOddsRow>>(
     `events/${encodeURIComponent(event.id)}/odds`,
+    {},
+    priority,
   );
-  const rows = Array.isArray(response?.data) ? response.data : [];
+  if (response === null) {
+    console.info(`[SharpAPI] No odds answer for event "${event.id}" — retry later`);
+    return [];
+  }
+  const rows = Array.isArray(response.data) ? response.data : [];
   const matchingRows = rows.filter(row =>
     row.home_team && row.away_team &&
     (!row.event_id || row.event_id === event!.id) &&
@@ -547,8 +604,9 @@ export async function getSharpApiRealMarkets(
   awayTeam: string,
   kickoffIso: string,
   sportSlug = 'soccer',
+  priority: SharpPriority = 'interactive',
 ): Promise<Market[]> {
-  const rows = await fetchSharpApiEventRowsForMatch(homeTeam, awayTeam, kickoffIso, sportSlug);
+  const rows = await fetchSharpApiEventRowsForMatch(homeTeam, awayTeam, kickoffIso, sportSlug, priority);
   return sharpRowsToMarkets(rows, homeTeam, awayTeam, sportSlug);
 }
 
@@ -718,8 +776,9 @@ export async function getSharpApiBookmakerLines(
   kickoffIso: string,
   hasDraw: boolean,
   sportSlug = 'soccer',
+  priority: SharpPriority = 'interactive',
 ): Promise<SharpBookmakerLine[]> {
-  const rows = await fetchSharpApiEventRowsForMatch(homeTeam, awayTeam, kickoffIso, sportSlug);
+  const rows = await fetchSharpApiEventRowsForMatch(homeTeam, awayTeam, kickoffIso, sportSlug, priority);
   const books = new Map<string, { home?: number; draw?: number; away?: number }>();
 
   for (const row of rows) {

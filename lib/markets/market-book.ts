@@ -30,6 +30,11 @@ export type MarketBookInput = {
   /** Draw markets exist for all sports except the two-way ones. */
   hasDraw?: boolean;
   espnLeague?: string;
+  /**
+   * 'background' lets the warm sweep give its provider slot back to a visitor.
+   * Page requests use the default 'interactive'.
+   */
+  priority?: 'interactive' | 'background';
 };
 
 const BOOK_TTL_MS = 10 * 60_000;
@@ -160,7 +165,13 @@ async function buildMarketBook(input: MarketBookInput): Promise<Market[]> {
       try {
         const { getSharpApiRealMarkets } = await import('@/lib/api/sharpapi');
         return await withTimeout(
-          getSharpApiRealMarkets(input.homeTeam, input.awayTeam, isoKickoff, sportSlug),
+          getSharpApiRealMarkets(
+            input.homeTeam,
+            input.awayTeam,
+            isoKickoff,
+            sportSlug,
+            input.priority ?? 'interactive',
+          ),
           [],
           // SharpAPI spaces its requests to stay inside the free plan limit, so
           // a build waits its turn. The book is warmed in the background, not
@@ -236,6 +247,12 @@ export function warmMarketBook(input: MarketBookInput): Promise<Market[]> {
   const key = marketBookKey(input);
   const hit = g.__marketBook!.get(key);
   if (hit && !hit.miss && Date.now() - hit.ts <= BOOK_TTL_MS) return Promise.resolve(hit.markets);
+  // A background sweep waits out a recent empty result, so a fixture the
+  // provider has no book for does not eat the shared request budget every few
+  // minutes. A page request may try again at once.
+  if (hit?.miss && input.priority === 'background' && Date.now() - hit.ts <= BOOK_MISS_TTL_MS) {
+    return Promise.resolve(hit.markets);
+  }
 
   const running = g.__marketBookInFlight!.get(key);
   if (running) return running;

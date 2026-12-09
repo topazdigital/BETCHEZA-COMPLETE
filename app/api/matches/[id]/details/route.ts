@@ -14,6 +14,7 @@ import {
 } from '@/lib/api/unified-sports-api';
 import { fetchCamel1Matches } from '@/lib/api/camel1';
 import {
+  ensureMarketBook,
   getCachedMarketBook,
   rememberMarketBook,
   warmMarketBook,
@@ -1569,7 +1570,18 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // markets when The Odds API only returns a subset for the event. Every
     // source here is provider-backed and mergeDetailMarkets already rejects
     // derived markets, so do not blacklist legitimate corners/cards market keys.
-    const finalMarkets = mergeDetailMarkets(realEventMarkets, indexedMarketsWithAlternates);
+    let finalMarkets = mergeDetailMarkets(realEventMarkets, indexedMarketsWithAlternates);
+
+    // A visitor who opens a fixture whose book is not ready yet used to see the
+    // three core markets until a later poll. Wait a short time for the shared
+    // book instead, so the first response is complete. The build keeps running
+    // when the wait ends, and the cron warms most fixtures before anyone looks.
+    if (finalMarkets.length < RICH_MARKETS_MIN) {
+      const bookMarkets = (await ensureMarketBook(marketBookInput, 12_000)) as DetailMarket[];
+      if (bookMarkets.length) {
+        finalMarkets = mergeDetailMarkets(bookMarkets, finalMarkets);
+      }
+    }
 
     const bookmakerOdds = summary ? buildBookmakerOdds(summary, hasDraw) : [];
 
