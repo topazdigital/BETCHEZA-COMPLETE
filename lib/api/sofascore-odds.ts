@@ -381,9 +381,13 @@ export async function buildSofaScoreOddsIndex(): Promise<Map<string, { odds: Mat
 // cards, corners, correct score, player props…), which is the only free way to
 // show more than 1X2 / handicap / totals on the match page.
 
-const MARKETS_CACHE_MS = 90_000;
+const MARKETS_CACHE_MS = 5 * 60_000;
 const MARKETS_MISS_CACHE_MS = 30_000;
 const _marketsCache = new Map<number, { data: SofaScoreMarketsResult | null; expires: number }>();
+// One book request per event, shared by every caller. The server render and
+// the client poll ask at the same time; without this the fixture is paid for
+// twice and the slower answer can land last.
+const _marketsInFlight = new Map<number, Promise<SofaScoreMarketsResult | null>>();
 
 export interface SofaScoreMarketsResult {
   odds?: MatchOdds;
@@ -406,6 +410,23 @@ function marketKeyFromName(name: string): string {
  * Cached per event so repeated page views do not re-fetch the whole book.
  */
 export async function getSofaScoreMarkets(
+  eventId: number,
+  hasDraw: boolean,
+): Promise<SofaScoreMarketsResult | null> {
+  const hit = _marketsCache.get(eventId);
+  if (hit && hit.expires > Date.now()) return hit.data;
+
+  const pending = _marketsInFlight.get(eventId);
+  if (pending) return pending;
+
+  const run = fetchSofaScoreMarkets(eventId, hasDraw).finally(() => {
+    _marketsInFlight.delete(eventId);
+  });
+  _marketsInFlight.set(eventId, run);
+  return run;
+}
+
+async function fetchSofaScoreMarkets(
   eventId: number,
   hasDraw: boolean,
 ): Promise<SofaScoreMarketsResult | null> {

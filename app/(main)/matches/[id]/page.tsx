@@ -1065,6 +1065,10 @@ export default function MatchDetailPage({ params }: PageProps) {
     fetcher,
     {
       refreshInterval: (latestData: MatchDetails | undefined) => {
+        // While the book is still thin, poll fast so the full market set
+        // replaces the placeholder in a few seconds, not after a minute.
+        const marketCount = latestData?.match?.markets?.length ?? 0
+        if (latestData && marketCount < 8) return 3_000
         const s = latestData?.match?.status
         if (s === 'live' || s === 'in_progress') return 30_000
         // Poll every 30s for matches within ±4h of kickoff so we pick up

@@ -41,8 +41,10 @@ type RichMarketsCache = { markets: DetailMarket[]; ts: number };
 // match is kept and merged in as the lowest-priority source.
 const RICH_MARKETS_MIN = 8;
 const RICH_MARKETS_TTL = 15 * 60_000;
-// A page below that count is cached for 30s only, so the next poll can retry.
-const SPARSE_MARKETS_TTL = 30_000;
+// A page below that count is cached for 5s only, so the next poll can retry.
+// It is shorter than the 30/60s page poll on purpose: a thin page must not
+// stay thin while the full book is still being built.
+const SPARSE_MARKETS_TTL = 5_000;
 
 const g = globalThis as {
   __detailsCache?: Map<string, DetailsCache>;
@@ -1099,7 +1101,19 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // ── Serve from in-process cache when fresh ────────────────────────────────
     const cached = g.__detailsCache!.get(cacheKey);
     const effectiveTtl = cached?.ttl ?? cacheTTL;
-    if (!isStaleScheduled && cached && now - cached.ts < effectiveTtl) {
+    // A thin page must never hide a full book that is already built for this
+    // match. Serve the thin payload only while no richer set exists.
+    const cachedMarketCount = cached
+      ? (((cached.data as { match?: { markets?: unknown[] } })?.match?.markets?.length) ?? 0)
+      : 0;
+    const richBookReady = (() => {
+      const rich = g.__richMarkets!.get(cacheKey);
+      return !!rich && now - rich.ts < RICH_MARKETS_TTL && rich.markets.length >= RICH_MARKETS_MIN;
+    })();
+    const thinButRichReady = cachedMarketCount > 0
+      && cachedMarketCount < RICH_MARKETS_MIN
+      && richBookReady;
+    if (!isStaleScheduled && !thinButRichReady && cached && now - cached.ts < effectiveTtl) {
       return NextResponse.json(cached.data);
     }
     // Bust the stale-scheduled cache entry so subsequent requests get fresh data too.
@@ -1446,10 +1460,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     const SS_MARKET_BOOK_THRESHOLD = RICH_MARKETS_MIN;
     const preliminaryMarketCount = mergeDetailMarkets(...preliminaryGroups, stickyMarkets).length;
     const ssMarketBookWanted = preliminaryMarketCount < SS_MARKET_BOOK_THRESHOLD
-      && !['finished', 'postponed', 'cancelled'].includes(match.status);
-    const ssBookmakerMarkets: DetailMarket[] = ssMarketBookWanted
-      ? await settleWithin(
-          (async () => {
+      && !['postponed', 'cancelled'].includes(match.status);
+    const ssBookPromise: Promise<DetailMarket[]> | null = ssMarketBookWanted
+      ? (async () => {
             const { findSofaScoreEventId } = await import('@/lib/api/sofascore');
             const { getSofaScoreMarkets } = await import('@/lib/api/sofascore-odds');
             const ssSportSlug = match.sport?.slug === 'soccer' ? 'football' : (match.sport?.slug || 'football');
@@ -1462,11 +1475,22 @@ export async function GET(_request: NextRequest, context: RouteContext) {
             if (!evId) return [];
             const result = await getSofaScoreMarkets(evId, hasDraw);
             return (result?.markets ?? []).filter(m => !m.isDerived);
-          })().catch(() => []),
-          [],
-          6_000,
-        )
+          })().catch(() => [] as DetailMarket[])
+      : null;
+    const ssBookmakerMarkets: DetailMarket[] = ssBookPromise
+      ? await settleWithin(ssBookPromise, [], 12_000)
       : [];
+    // If the answer went out thin, let the build finish and keep the book.
+    // The next poll then has the full set even when the first wait expired.
+    if (ssBookPromise && ssBookmakerMarkets.length < RICH_MARKETS_MIN) {
+      void ssBookPromise
+        .then(book => {
+          if (book.length >= RICH_MARKETS_MIN) {
+            g.__richMarkets!.set(cacheKey, { markets: book, ts: Date.now() });
+          }
+        })
+        .catch(() => {});
+    }
 
     const realMarketGroups = [
       ...preliminaryGroups.slice(0, 3),
