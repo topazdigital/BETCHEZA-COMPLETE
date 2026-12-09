@@ -32,15 +32,26 @@ const DETAILS_CACHE_TTL_NEAR_KICKOFF = 30_000; // within ±3h of kickoff
 const DETAILS_CACHE_TTL_STATIC = 90_000;
 const H2H_CACHE_TTL = 30 * 60_000; // 30 min — historical fixtures never change
 
-type DetailsCache = { data: unknown; ts: number };
+type DetailsCache = { data: unknown; ts: number; ttl?: number };
 type H2HCache = { data: ReturnType<typeof buildH2HFallback> extends Promise<infer T> ? T : never; ts: number };
+type RichMarketsCache = { markets: DetailMarket[]; ts: number };
+
+// A page that once resolved a full book must not drop back to three markets
+// when a later build loses a provider to a timeout. The richest set seen for a
+// match is kept and merged in as the lowest-priority source.
+const RICH_MARKETS_MIN = 8;
+const RICH_MARKETS_TTL = 15 * 60_000;
+// A page below that count is cached for 30s only, so the next poll can retry.
+const SPARSE_MARKETS_TTL = 30_000;
 
 const g = globalThis as {
   __detailsCache?: Map<string, DetailsCache>;
   __h2hCache?: Map<string, H2HCache>;
+  __richMarkets?: Map<string, RichMarketsCache>;
 };
 if (!g.__detailsCache) g.__detailsCache = new Map();
 if (!g.__h2hCache) g.__h2hCache = new Map();
+if (!g.__richMarkets) g.__richMarkets = new Map();
 
 async function settleWithin<T>(promise: Promise<T>, fallback: T, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1087,7 +1098,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
     // ── Serve from in-process cache when fresh ────────────────────────────────
     const cached = g.__detailsCache!.get(cacheKey);
-    if (!isStaleScheduled && cached && now - cached.ts < cacheTTL) {
+    const effectiveTtl = cached?.ttl ?? cacheTTL;
+    if (!isStaleScheduled && cached && now - cached.ts < effectiveTtl) {
       return NextResponse.json(cached.data);
     }
     // Bust the stale-scheduled cache entry so subsequent requests get fresh data too.
@@ -1406,6 +1418,19 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // lookup may be unavailable while the list cache still has totals,
     // handicaps, BTTS, and alternate lines.
     const cachedMatchMarkets = (match.markets || []).filter(m => !m.isDerived);
+
+    // Richest book seen for this match in the last 15 minutes. Merged in last,
+    // so fresh providers always win and this only fills the gaps they lose.
+    const stickyMarkets: DetailMarket[] = (() => {
+      const hit = g.__richMarkets!.get(cacheKey);
+      if (!hit) return [];
+      if (Date.now() - hit.ts > RICH_MARKETS_TTL) {
+        g.__richMarkets!.delete(cacheKey);
+        return [];
+      }
+      return hit.markets;
+    })();
+
     const preliminaryGroups = [
       (summaryMarkets || []).filter(m => !m.isDerived),
       sgoMarkets,
@@ -1418,8 +1443,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // fixture, so a page that already has a rich set (ESPN + SGO + SharpAPI +
     // the odds index) must not pay for it. Below the threshold we spend one
     // extra request to fill the rest of the book in.
-    const SS_MARKET_BOOK_THRESHOLD = 8;
-    const preliminaryMarketCount = mergeDetailMarkets(...preliminaryGroups).length;
+    const SS_MARKET_BOOK_THRESHOLD = RICH_MARKETS_MIN;
+    const preliminaryMarketCount = mergeDetailMarkets(...preliminaryGroups, stickyMarkets).length;
     const ssMarketBookWanted = preliminaryMarketCount < SS_MARKET_BOOK_THRESHOLD
       && !['finished', 'postponed', 'cancelled'].includes(match.status);
     const ssBookmakerMarkets: DetailMarket[] = ssMarketBookWanted
@@ -1447,6 +1472,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       ...preliminaryGroups.slice(0, 3),
       ssBookmakerMarkets,
       cachedMatchMarkets,
+      stickyMarkets,
     ];
 
     // Inject additional Asian Handicap lines from the real-odds index (TheOddsAPI
@@ -1797,8 +1823,19 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       timestamp: new Date().toISOString(),
     };
 
+    // Remember the richest book for this match, and keep a sparse page only 30s
+    // so the next poll can recover. Both stop the "3 markets, then more after a
+    // while" flap, which was a provider timeout being cached for 90s.
+    if (finalMarkets.length >= RICH_MARKETS_MIN) {
+      g.__richMarkets!.set(cacheKey, { markets: finalMarkets, ts: Date.now() });
+    }
+
     // Store in cache (skip for live matches only if they have active minute ticking)
-    g.__detailsCache!.set(cacheKey, { data: payload, ts: now });
+    g.__detailsCache!.set(cacheKey, {
+      data: payload,
+      ts: now,
+      ...(finalMarkets.length < RICH_MARKETS_MIN ? { ttl: SPARSE_MARKETS_TTL } : {}),
+    });
 
     return NextResponse.json(payload);
   } catch (error) {

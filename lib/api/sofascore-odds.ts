@@ -232,6 +232,7 @@ const BULK_CONCURRENCY = 6;
 let _bulkCache: Map<string, { odds: MatchOdds; markets: Market[] }> | null = null;
 let _bulkCachedAt = 0;
 let _bulkLoggedEmpty = false;
+let _bulkLoggedCold = false;
 
 /**
  * Build an odds index (same key shape as buildRealOddsIndex: `home_away_YYYY-MM-DD`)
@@ -250,8 +251,22 @@ export async function buildSofaScoreOddsIndex(): Promise<Map<string, { odds: Mat
 
   let targets: Array<{ id: number; home: string; away: string; kickoff: Date; hasDraw: boolean }>;
   try {
-    const { fetchSofaScoreMatches } = await import('./sofascore');
-    const all = await fetchSofaScoreMatches();
+    const { peekSofaScoreMatches } = await import('./sofascore');
+    // Reuse the schedule the app already fetched for its match list. Calling
+    // fetchSofaScoreMatches() here would fan out over 30+ sports × 6 days
+    // (~180 requests) and cancel out the savings of the per-fixture cache.
+    const all = peekSofaScoreMatches();
+    if (all.length === 0) {
+      // Cold day cache: the match fetch that runs next to this one fills it in
+      // a few seconds. Keep any previous index and retry in 30s instead of
+      // paying for a schedule we do not need.
+      _bulkCachedAt = Date.now() - BULK_CACHE_MS + 30_000;
+      if (!_bulkLoggedCold) {
+        _bulkLoggedCold = true;
+        console.log('[SofaScoreOdds] schedule not in memory yet — no schedule fetch, will retry after the match fetch');
+      }
+      return _bulkCache ?? new Map();
+    }
 
     const now = Date.now();
     const from = now - 6 * 60 * 60 * 1000;   // cover matches already in play

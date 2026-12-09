@@ -438,6 +438,24 @@ export async function fetchSofaScoreMatches(): Promise<UnifiedMatch[]> {
   return out;
 }
 
+/**
+ * Read-only view of the SofaScore schedule already in memory.
+ *
+ * Returns only day buckets that were already fetched and are still fresh.
+ * It never performs a request, so a caller can reuse the fixtures the app has
+ * instead of paying for a full all-sports schedule fetch (30+ sports × 6 days).
+ */
+export function peekSofaScoreMatches(): UnifiedMatch[] {
+  const now = Date.now();
+  const out: UnifiedMatch[] = [];
+  for (const [key, entry] of cache) {
+    if (!key.startsWith('ss-') || key.startsWith('ss-live-')) continue;
+    if (entry.expires <= now) continue;
+    out.push(...entry.data);
+  }
+  return out;
+}
+
 // ── Live match fetching ───────────────────────────────────────────────────────
 
 async function fetchLiveForSport(sport: SportConfig): Promise<UnifiedMatch[]> {
