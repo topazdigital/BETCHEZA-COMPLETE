@@ -23,6 +23,26 @@ const BASE = 'https://api.sharpapi.io/api/v1';
 // before cache warms → rate limit hit → 429s logged every restart.
 const CACHE_TTL_MS = 30 * 60 * 1000;
 
+// ── Rate limit gate ──────────────────────────────────────────────────────────
+// The free plan allows only 12 requests per minute. The server used to fire a
+// name search per team (and an odds call per fixture) from the cron warm sweep
+// and from every match page, so a burst answered 429 for the rest of the
+// minute and every fixture lost its deep book. Requests now leave one at a
+// time with a fixed gap, so the plan limit is never passed.
+const MIN_REQUEST_GAP_MS = 5_200;
+const MAX_QUEUE_WAIT_MS = 15_000;
+let _nextSlotAt = 0;
+
+async function takeSlot(): Promise<boolean> {
+  const now = Date.now();
+  const slot = Math.max(now, _nextSlotAt);
+  const wait = slot - now;
+  if (wait > MAX_QUEUE_WAIT_MS) return false;
+  _nextSlotAt = slot + MIN_REQUEST_GAP_MS;
+  if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+  return true;
+}
+
 // ── Circuit breaker ───────────────────────────────────────────────────────────
 // Authentication failures affect every endpoint; rate limits are temporary.
 // A 400 is request-specific, so it must not disable unrelated valid endpoints.
@@ -35,8 +55,12 @@ function isCircuitOpen(): boolean {
 }
 
 function tripCircuit(reason: 'auth' | '429') {
-  const ms = reason === 'auth' ? 2 * 60 * 60 * 1000 : 10 * 60 * 1000;
+  // A 429 is now a rare event because requests are spaced out. One minute is
+  // enough to let the sliding window clear; ten minutes used to hide the deep
+  // book from every fixture for the rest of the hour.
+  const ms = reason === 'auth' ? 2 * 60 * 60 * 1000 : 60 * 1000;
   _backoffUntil = Date.now() + ms;
+  _nextSlotAt = 0;
 }
 
 interface CacheEntry<T> {
@@ -106,6 +130,9 @@ async function sharpFetch<T>(
 
   const url = new URL(`${BASE}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+
+  if (!(await takeSlot())) return null;
+  if (isCircuitOpen()) return null;
 
   try {
     const res = await fetch(url.toString(), {
@@ -343,6 +370,76 @@ function sharpRowsToMarkets(
   return Array.from(markets.values()).filter(market => market.outcomes.length > 0);
 }
 
+// One request per sport and day. The free plan allows 12 requests a minute, so
+// a name search per team for every fixture (the old way) burned the budget in a
+// few seconds and left every page with the three core markets.
+const DAY_EVENTS_TTL_MS = 15 * 60_000;
+const DAY_EVENTS_PAGE_LIMIT = 200;
+const DAY_EVENTS_MAX_PAGES = 3;
+
+function pickSharpEvent(
+  candidates: SharpApiEvent[],
+  homeTeam: string,
+  awayTeam: string,
+  kickoffMs: number,
+): SharpApiEvent | undefined {
+  return candidates
+    .filter(candidate =>
+      candidate.id &&
+      candidate.home_team &&
+      candidate.away_team &&
+      teamMatch(candidate.home_team, homeTeam) &&
+      teamMatch(candidate.away_team, awayTeam) &&
+      candidate.start_time &&
+      Number.isFinite(new Date(candidate.start_time).getTime()) &&
+      Math.abs(new Date(candidate.start_time).getTime() - kickoffMs) <= 48 * 60 * 60 * 1000,
+    )
+    .sort((a, b) =>
+      Math.abs(new Date(a.start_time!).getTime() - kickoffMs) -
+      Math.abs(new Date(b.start_time!).getTime() - kickoffMs),
+    )[0];
+}
+
+async function sharpEventsForDay(dateKey: string, apiSport: string | undefined): Promise<SharpApiEvent[]> {
+  const cacheKey = `sharpapi-day-events:${dateKey}:${apiSport || 'all'}`;
+  const cached = getCached<SharpApiEvent[]>(cacheKey);
+  if (cached) return cached;
+
+  const events: SharpApiEvent[] = [];
+  let answered = false;
+  for (let page = 0; page < DAY_EVENTS_MAX_PAGES; page++) {
+    const params: Record<string, string> = {
+      date: dateKey,
+      limit: String(DAY_EVENTS_PAGE_LIMIT),
+      offset: String(page * DAY_EVENTS_PAGE_LIMIT),
+    };
+    if (apiSport) params.sport = apiSport;
+    const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params);
+    if (result === null) break;
+    answered = true;
+    const rows = Array.isArray(result.data) ? result.data : [];
+    events.push(...rows);
+    if (rows.length < DAY_EVENTS_PAGE_LIMIT) break;
+  }
+
+  if (answered) setCached(cacheKey, events, events.length ? DAY_EVENTS_TTL_MS : 2 * 60_000);
+  return events;
+}
+
+async function searchSharpEvents(
+  query: string,
+  apiSport: string | undefined,
+): Promise<SharpApiEvent[]> {
+  const params: Record<string, string> = { q: query, limit: '200' };
+  if (apiSport) params.sport = apiSport;
+  const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params);
+  return Array.isArray(result?.data) ? result.data : [];
+}
+
+// Two callers (the page and the bookmaker lines) ask for the same fixture at
+// the same time. Share the answer so the request budget is spent once.
+const _rowsInFlight = new Map<string, Promise<SharpApiOddsRow[]>>();
+
 async function fetchSharpApiEventRowsForMatch(
   homeTeam: string,
   awayTeam: string,
@@ -357,37 +454,48 @@ async function fetchSharpApiEventRowsForMatch(
   const cacheKey = `sharpapi-event-rows:${normalizeTeam(homeTeam)}:${normalizeTeam(awayTeam)}:${dateKey}:${apiSport || 'all'}`;
   const cached = getCached<SharpApiOddsRow[]>(cacheKey);
   if (cached) return cached;
+  const running = _rowsInFlight.get(cacheKey);
+  if (running) return running;
+
+  const run = loadSharpApiEventRows(homeTeam, awayTeam, kickoffMs, apiSport, cacheKey)
+    .finally(() => _rowsInFlight.delete(cacheKey));
+  _rowsInFlight.set(cacheKey, run);
+  return run;
+}
+
+async function loadSharpApiEventRows(
+  homeTeam: string,
+  awayTeam: string,
+  kickoffMs: number,
+  apiSport: string | undefined,
+  cacheKey: string,
+): Promise<SharpApiOddsRow[]> {
   if (!(await getApiKey('sharp_api_key'))) return [];
 
-  const matchingEvents = async (query: string): Promise<SharpApiEvent[]> => {
-    const params: Record<string, string> = { q: query, limit: '200' };
-    if (apiSport) params.sport = apiSport;
-    const result = await sharpFetch<SharpApiCollection<SharpApiEvent>>('events', params);
-    return Array.isArray(result?.data) ? result.data : [];
-  };
+  const matchingEvents = async (query: string): Promise<SharpApiEvent[]> =>
+    searchSharpEvents(query, apiSport);
 
+  // Day list first: one request serves every fixture of that date, so the
+  // match page and the warm sweep no longer cost a search per team.
   let event: SharpApiEvent | undefined;
-  for (const team of [homeTeam, awayTeam]) {
-    for (const query of teamQueryVariants(team)) {
-      const candidates = await matchingEvents(query);
-      event = candidates
-        .filter(candidate =>
-          candidate.id &&
-          candidate.home_team &&
-          candidate.away_team &&
-          teamMatch(candidate.home_team, homeTeam) &&
-          teamMatch(candidate.away_team, awayTeam) &&
-          candidate.start_time &&
-          Number.isFinite(new Date(candidate.start_time).getTime()) &&
-          Math.abs(new Date(candidate.start_time).getTime() - kickoffMs) <= 48 * 60 * 60 * 1000,
-        )
-        .sort((a, b) =>
-          Math.abs(new Date(a.start_time!).getTime() - kickoffMs) -
-          Math.abs(new Date(b.start_time!).getTime() - kickoffMs),
-        )[0];
+  for (const offset of [-1, 0, 1]) {
+    const dayKey = new Date(kickoffMs + offset * 86_400_000).toISOString().slice(0, 10);
+    const dayEvents = await sharpEventsForDay(dayKey, apiSport);
+    event = pickSharpEvent(dayEvents, homeTeam, awayTeam, kickoffMs);
+    if (event) break;
+  }
+
+  // Fallback: the day list can miss a fixture when the sport slug differs.
+  // Two searches at most, each on the team name without a club prefix.
+  if (!event?.id) {
+    for (const team of [homeTeam, awayTeam]) {
+      for (const query of teamQueryVariants(team).slice(0, 2)) {
+        const candidates = await matchingEvents(query);
+        event = pickSharpEvent(candidates, homeTeam, awayTeam, kickoffMs);
+        if (event) break;
+      }
       if (event) break;
     }
-    if (event) break;
   }
 
   if (!event?.id) {
@@ -395,6 +503,16 @@ async function fetchSharpApiEventRowsForMatch(
       `[SharpAPI] No event for "${homeTeam}" vs "${awayTeam}" — page keeps the core markets only`,
     );
     setCached(cacheKey, [], 5 * 60 * 1000);
+    return [];
+  }
+
+  // An event the provider lists with only the core markets has no deep book
+  // to fetch. Skip the odds request and keep the budget for fixtures that do.
+  if (typeof event.market_count === 'number' && event.market_count <= 3) {
+    console.info(
+      `[SharpAPI] Event "${event.id}" lists ${event.market_count} markets only — skipping the odds request`,
+    );
+    setCached(cacheKey, [], 10 * 60 * 1000);
     return [];
   }
 
@@ -408,6 +526,11 @@ async function fetchSharpApiEventRowsForMatch(
     teamMatch(row.home_team, homeTeam) &&
     teamMatch(row.away_team, awayTeam),
   );
+  if (!matchingRows.length) {
+    console.info(
+      `[SharpAPI] Event "${event.id}" returned ${rows.length} rows, none for "${homeTeam}" vs "${awayTeam}"`,
+    );
+  }
   setCached(cacheKey, matchingRows, matchingRows.length ? CACHE_TTL_MS : 5 * 60 * 1000);
   return matchingRows;
 }

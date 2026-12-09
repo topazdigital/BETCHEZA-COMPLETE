@@ -162,7 +162,10 @@ async function buildMarketBook(input: MarketBookInput): Promise<Market[]> {
         return await withTimeout(
           getSharpApiRealMarkets(input.homeTeam, input.awayTeam, isoKickoff, sportSlug),
           [],
-          10_000,
+          // SharpAPI spaces its requests to stay inside the free plan limit, so
+          // a build waits its turn. The book is warmed in the background, not
+          // inside a page request, so a longer budget costs the visitor nothing.
+          30_000,
         ) as Market[];
       } catch {
         return [];

@@ -330,7 +330,10 @@ export async function GET(req: NextRequest) {
 const MARKET_WARM_SWEEP_MS = 5 * 60_000;
 // Warm every fixture a visitor is likely to open today, not only the next few.
 // A book that is already rich is skipped, so each sweep advances down the list.
-const MARKET_WARM_LIMIT = 12;
+// SharpAPI's free plan allows 12 requests a minute and the warm sweep shares
+// that budget with page requests. Eight fixtures fit; twelve made the sweep
+// starve the pages it was meant to help.
+const MARKET_WARM_LIMIT = 8;
 const MARKET_WARM_HORIZON_MS = 8 * 3_600_000;
 const MARKET_WARM_MIN_MARKETS = 8;
 const gMarketWarm = globalThis as {
