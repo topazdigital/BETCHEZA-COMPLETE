@@ -367,27 +367,33 @@ async function fetchSharpApiEventRowsForMatch(
   };
 
   let event: SharpApiEvent | undefined;
-  for (const query of [homeTeam, awayTeam]) {
-    const candidates = await matchingEvents(query);
-    event = candidates
-      .filter(candidate =>
-        candidate.id &&
-        candidate.home_team &&
-        candidate.away_team &&
-        teamMatch(candidate.home_team, homeTeam) &&
-        teamMatch(candidate.away_team, awayTeam) &&
-        candidate.start_time &&
-        Number.isFinite(new Date(candidate.start_time).getTime()) &&
-        Math.abs(new Date(candidate.start_time).getTime() - kickoffMs) <= 48 * 60 * 60 * 1000,
-      )
-      .sort((a, b) =>
-        Math.abs(new Date(a.start_time!).getTime() - kickoffMs) -
-        Math.abs(new Date(b.start_time!).getTime() - kickoffMs),
-      )[0];
+  for (const team of [homeTeam, awayTeam]) {
+    for (const query of teamQueryVariants(team)) {
+      const candidates = await matchingEvents(query);
+      event = candidates
+        .filter(candidate =>
+          candidate.id &&
+          candidate.home_team &&
+          candidate.away_team &&
+          teamMatch(candidate.home_team, homeTeam) &&
+          teamMatch(candidate.away_team, awayTeam) &&
+          candidate.start_time &&
+          Number.isFinite(new Date(candidate.start_time).getTime()) &&
+          Math.abs(new Date(candidate.start_time).getTime() - kickoffMs) <= 48 * 60 * 60 * 1000,
+        )
+        .sort((a, b) =>
+          Math.abs(new Date(a.start_time!).getTime() - kickoffMs) -
+          Math.abs(new Date(b.start_time!).getTime() - kickoffMs),
+        )[0];
+      if (event) break;
+    }
     if (event) break;
   }
 
   if (!event?.id) {
+    console.info(
+      `[SharpAPI] No event for "${homeTeam}" vs "${awayTeam}" — page keeps the core markets only`,
+    );
     setCached(cacheKey, [], 5 * 60 * 1000);
     return [];
   }
@@ -538,11 +544,34 @@ export async function getSharpApiOutrights(sportKey: string): Promise<SharpOutri
 
 // ── Per-match bookmaker lines ─────────────────────────────────────────────────
 
-/** Exact normalized team equality avoids attaching odds to a similarly named club. */
+/**
+ * Feeds do not agree on club prefixes and short forms. ESPN says "VfB
+ * Stuttgart" while SharpAPI may say "Stuttgart"; "1. FC Koln" against "Koln".
+ * Exact equality dropped those fixtures, so their page fell back to the three
+ * core ESPN markets. Accept the same name when one side contains the other,
+ * but only when the shorter name is long enough to stay unambiguous.
+ */
 function teamMatch(a: string, b: string): boolean {
   const an = normalizeTeam(a);
   const bn = normalizeTeam(b);
-  return an.length > 0 && an === bn;
+  if (!an || !bn) return false;
+  if (an === bn) return true;
+  const [short, long] = an.length <= bn.length ? [an, bn] : [bn, an];
+  return short.length >= 5 && long.includes(short);
+}
+
+/**
+ * Search queries for one team name: the name as given, and the name without
+ * club prefixes (VfB, VfL, TSG, SSC, 1. FC …) that some feeds leave out.
+ */
+function teamQueryVariants(name: string): string[] {
+  const withoutPrefix = name
+    .replace(/\b\d+\.?\s*/g, ' ')
+    .replace(/\b(vfb|vfl|vfr|tsg|ssc|sc|fc|cf|afc|cfc|ac|as|ss|sv|spvgg|fsv|bsc|fk|sk|rc|club)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const longestWord = name.split(/\s+/).sort((x, y) => y.length - x.length)[0] || '';
+  return Array.from(new Set([name, withoutPrefix, longestWord].filter(q => q.length >= 3)));
 }
 
 export interface SharpBookmakerLine {

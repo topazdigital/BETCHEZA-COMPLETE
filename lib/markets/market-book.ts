@@ -122,7 +122,7 @@ async function buildMarketBook(input: MarketBookInput): Promise<Market[]> {
   const kickoffMs = new Date(input.kickoffTime).getTime();
   const isoKickoff = new Date(Number.isFinite(kickoffMs) ? kickoffMs : Date.now()).toISOString();
 
-  const [sofaMarkets, sgoMarkets] = await Promise.all([
+  const [sofaMarkets, sgoMarkets, sharpMarkets] = await Promise.all([
     (async (): Promise<Market[]> => {
       try {
         const { findSofaScoreEventId } = await import('@/lib/api/sofascore');
@@ -149,6 +149,21 @@ async function buildMarketBook(input: MarketBookInput): Promise<Market[]> {
           8_000,
         );
         return markets as unknown as Market[];
+      } catch {
+        return [];
+      }
+    })(),
+    // SharpAPI carries the deepest book for football fixtures (halves, corner
+    // and card lines, alternate totals). Without it a warmed book can be as
+    // thin as the page it was meant to replace.
+    (async (): Promise<Market[]> => {
+      try {
+        const { getSharpApiRealMarkets } = await import('@/lib/api/sharpapi');
+        return await withTimeout(
+          getSharpApiRealMarkets(input.homeTeam, input.awayTeam, isoKickoff, sportSlug),
+          [],
+          10_000,
+        ) as Market[];
       } catch {
         return [];
       }
@@ -180,7 +195,7 @@ async function buildMarketBook(input: MarketBookInput): Promise<Market[]> {
 
   const indexMarkets = getOddsIndexMarketsForMatch(input.homeTeam, input.awayTeam);
 
-  return mergeMarketBook([sofaMarkets, sgoMarkets, oddsApiMarkets, indexMarkets]);
+  return mergeMarketBook([sofaMarkets, sgoMarkets, sharpMarkets, oddsApiMarkets, indexMarkets]);
 }
 
 // Keep memory bounded on a long-running server: drop the oldest entries.

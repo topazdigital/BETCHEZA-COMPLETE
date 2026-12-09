@@ -328,8 +328,10 @@ export async function GET(req: NextRequest) {
  * Runs at most every 5 minutes and skips books that are already complete.
  */
 const MARKET_WARM_SWEEP_MS = 5 * 60_000;
-const MARKET_WARM_LIMIT = 6;
-const MARKET_WARM_HORIZON_MS = 6 * 3_600_000;
+// Warm every fixture a visitor is likely to open today, not only the next few.
+// A book that is already rich is skipped, so each sweep advances down the list.
+const MARKET_WARM_LIMIT = 12;
+const MARKET_WARM_HORIZON_MS = 8 * 3_600_000;
 const MARKET_WARM_MIN_MARKETS = 8;
 const gMarketWarm = globalThis as {
   __marketWarmLastSweep?: number;
