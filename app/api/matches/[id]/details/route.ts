@@ -13,6 +13,11 @@ import {
   type UnifiedMatch,
 } from '@/lib/api/unified-sports-api';
 import { fetchCamel1Matches } from '@/lib/api/camel1';
+import {
+  getCachedMarketBook,
+  rememberMarketBook,
+  warmMarketBook,
+} from '@/lib/markets/market-book';
 import { slugToMatchId } from '@/lib/utils/match-url';
 import {
   getIndexedNewsArticles,
@@ -1445,11 +1450,26 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       return hit.markets;
     })();
 
+    // Shared server-side market book. The cron warms it before visitors
+    // arrive, so the first response of a page view already carries the full
+    // set instead of the three core markets.
+    const marketBookInput = {
+      matchId: match.id,
+      homeTeam: match.homeTeam.name,
+      awayTeam: match.awayTeam.name,
+      kickoffTime: isoKickoff,
+      sportSlug: match.sport?.slug || 'football',
+      hasDraw,
+      espnLeague: cfg?.league,
+    };
+    const warmBookMarkets = (getCachedMarketBook(marketBookInput) ?? []) as DetailMarket[];
+
     const preliminaryGroups = [
       (summaryMarkets || []).filter(m => !m.isDerived),
       sgoMarkets,
       sharpMarkets,
       cachedMatchMarkets,
+      warmBookMarkets,
     ];
 
     // Full market book only when the page is sparse. SofaScore returns every
@@ -1496,6 +1516,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       ...preliminaryGroups.slice(0, 3),
       ssBookmakerMarkets,
       cachedMatchMarkets,
+      warmBookMarkets,
       stickyMarkets,
     ];
 
@@ -1852,6 +1873,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     // while" flap, which was a provider timeout being cached for 90s.
     if (finalMarkets.length >= RICH_MARKETS_MIN) {
       g.__richMarkets!.set(cacheKey, { markets: finalMarkets, ts: Date.now() });
+      rememberMarketBook(marketBookInput, finalMarkets);
+    } else {
+      // Thin page: build the shared book in the background so the next
+      // request — from this visitor or anyone else — gets the full set.
+      void warmMarketBook(marketBookInput).catch(() => {});
     }
 
     // Store in cache (skip for live matches only if they have active minute ticking)

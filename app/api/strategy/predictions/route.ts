@@ -341,6 +341,104 @@ function isPlaceholderPicks(picks: StrategyPick[]): boolean {
   );
 }
 
+type StrategyMarket = {
+  key?: string;
+  name: string;
+  outcomes?: Array<{ name: string; price: number; point?: number }>;
+};
+
+type HydratableMatch = {
+  id?: string;
+  homeTeam: { name: string };
+  awayTeam: { name: string };
+  kickoffTime: Date | string;
+  sport?: { slug?: string };
+  markets?: StrategyMarket[];
+};
+
+const STRATEGY_HYDRATE_LIMIT = 12;
+const STRATEGY_HYDRATE_DEADLINE_MS = 10_000;
+const STRATEGY_HYDRATE_CONCURRENCY = 3;
+
+/**
+ * Attach the full market book to the matches the strategy considers.
+ * The match list only carries the core markets (1X2, one total line, one
+ * handicap line), which made the AI and the fallback engine pick from three
+ * markets only. The shared market book has BTTS, double chance, draw no bet,
+ * extra totals and handicap lines.
+ */
+async function hydrateStrategyMarkets<T extends HydratableMatch>(matches: T[]): Promise<T[]> {
+  if (matches.length === 0) return matches;
+  const { ensureMarketBook } = await import('@/lib/markets/market-book');
+  const deadline = Date.now() + STRATEGY_HYDRATE_DEADLINE_MS;
+  const targets = matches.slice(0, STRATEGY_HYDRATE_LIMIT);
+  const rest = matches.slice(STRATEGY_HYDRATE_LIMIT);
+  const hydrated: T[] = [];
+
+  for (let i = 0; i < targets.length; i += STRATEGY_HYDRATE_CONCURRENCY) {
+    const chunk = targets.slice(i, i + STRATEGY_HYDRATE_CONCURRENCY);
+    const results = await Promise.all(chunk.map(async match => {
+      try {
+        const wait = Math.max(0, Math.min(6_000, deadline - Date.now()));
+        const book = await ensureMarketBook({
+          matchId: match.id,
+          homeTeam: match.homeTeam.name,
+          awayTeam: match.awayTeam.name,
+          kickoffTime: match.kickoffTime,
+          sportSlug: match.sport?.slug || 'football',
+          hasDraw: true,
+        }, wait);
+        if (book.length === 0) return match;
+        const existing = match.markets ?? [];
+        const known = new Set(existing.map(market => market.key));
+        const extra = book
+          .filter(market => !known.has(market.key))
+          .map(market => ({
+            key: market.key,
+            name: market.name,
+            outcomes: market.outcomes?.map(outcome => ({
+              name: outcome.name,
+              price: outcome.price,
+              point: outcome.point,
+            })),
+          }));
+        if (extra.length === 0) return match;
+        return { ...match, markets: [...existing, ...extra] } as T;
+      } catch {
+        return match;
+      }
+    }));
+    hydrated.push(...results);
+  }
+
+  return [...hydrated, ...rest];
+}
+
+/** Compact market prices for the AI prompt: real bookmaker lines only. */
+function marketPromptSummary(markets: StrategyMarket[] | undefined): string {
+  if (!markets?.length) return '';
+  const PREFERRED = [
+    'btts', 'double_chance', 'draw_no_bet', 'totals_2_5', 'totals_1_5',
+    'totals_3_5', 'totals', 'asian_handicap', 'spreads', 'first_team_to_score',
+  ];
+  const usable = markets.filter(market => (market.outcomes?.length ?? 0) >= 2);
+  const ranked = [
+    ...PREFERRED.flatMap(key => usable.filter(market => market.key === key)),
+    ...usable.filter(market => !PREFERRED.includes(market.key || '')),
+  ].slice(0, 5);
+  if (ranked.length === 0) return '';
+
+  const lines = ranked.map(market => {
+    const prices = (market.outcomes || [])
+      .filter(outcome => outcome.price > 1 && outcome.price <= 12)
+      .slice(0, 3)
+      .map(outcome => `${outcome.name} @ ${outcome.price.toFixed(2)}`);
+    return prices.length ? `${market.name}: ${prices.join(', ')}` : null;
+  }).filter((line): line is string => !!line);
+
+  return lines.length ? ' | ' + lines.join('; ') : '';
+}
+
 async function autoGenerateTodayPicks(weekId: string, todayStr: string, dayNumber: number): Promise<StrategyPick[]> {
   const planIdx = Math.max(0, dayNumber - 1);
   const plan = WEEK_PLAN[planIdx] || WEEK_PLAN[0];
@@ -366,7 +464,7 @@ async function autoGenerateTodayPicks(weekId: string, todayStr: string, dayNumbe
     // NEVER fall back to arbitrary upcoming matches — that would pull in tomorrow's
     // games and show them as today's picks (the original bug). If there are no
     // qualifying matches for this EAT date, return empty rather than wrong picks.
-    const pool = dayMatches;
+    const pool = await hydrateStrategyMarkets(dayMatches);
 
     if (pool.length === 0) return buildAutoFallbackPicks(todayStr);
 
@@ -388,16 +486,18 @@ async function autoGenerateTodayPicks(weekId: string, todayStr: string, dayNumbe
 
     if (aiProviders.length > 0) {
       const matchList = pool
-        .map((m: { homeTeam: { name: string }; awayTeam: { name: string }; league: { name: string }; odds?: { home: number; draw: number; away: number } }) => {
+        .map((m) => {
           let oddsStr = '';
           if (m.odds) {
             const { home, draw, away } = m.odds;
             const implH = home > 0 ? Math.round(100 / home) : 0;
-            const implD = draw > 0 ? Math.round(100 / draw) : 0;
             const implA = away > 0 ? Math.round(100 / away) : 0;
-            oddsStr = `, H=${home}(${implH}%) D=${draw}(${implD}%) A=${away}(${implA}%)`;
+            const drawStr = typeof draw === 'number' && draw > 0
+              ? ` D=${draw}(${Math.round(100 / draw)}%)`
+              : '';
+            oddsStr = `, H=${home}(${implH}%)${drawStr} A=${away}(${implA}%)`;
           }
-          return `${m.homeTeam.name} vs ${m.awayTeam.name} (${m.league.name}${oddsStr})`;
+          return `${m.homeTeam.name} vs ${m.awayTeam.name} (${m.league.name}${oddsStr})${marketPromptSummary(m.markets)}`;
         }).join('\n');
 
       const prompt = `You are a professional football analyst and betting strategist for the Betcheza "3 Daily Odds" Strategy.
@@ -456,6 +556,10 @@ Each pick must have:
 REQUIRED: the product of all odds MUST be between 3.00 and 4.00.
 Example with 2 picks: 1.80 × 1.80 = 3.24 ✓
 Example with 1 pick: 3.50 ✓
+
+Every fixture line below lists the real bookmaker markets that are available for it.
+Each market price appears as "Market: Selection @ price". Pick from THESE prices and
+use the listed price as the pick odds. Do not invent a price that is not listed.
 
 Matches available today (implied probability = 100/odds shown in brackets):
 ${matchList}`;

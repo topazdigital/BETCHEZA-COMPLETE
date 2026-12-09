@@ -73,6 +73,11 @@ export async function GET(req: NextRequest) {
     // the server is between user visits, the match list is never more than
     // ~5 min stale when the next visitor arrives.
     const allMatches = await getAllMatches();
+    // Warm the shared market book for the next fixtures. The match page used
+    // to show only the three core markets until a visitor stayed on the page
+    // long enough for the full book to build; warming here means the book is
+    // already complete before anyone opens the page.
+    void warmUpcomingMarketBooks(allMatches).catch(() => {});
     const matches = allMatches.filter(m =>
       m.status === 'live' ||
       m.status === 'halftime' ||
@@ -314,6 +319,61 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   } finally {
     g.__liveScoreCronBusy = false;
+  }
+}
+
+/**
+ * Build the full market book for the next few fixtures, so the match page and
+ * the daily strategy read a complete market set without a browser poll.
+ * Runs at most every 5 minutes and skips books that are already complete.
+ */
+const MARKET_WARM_SWEEP_MS = 5 * 60_000;
+const MARKET_WARM_LIMIT = 6;
+const MARKET_WARM_HORIZON_MS = 6 * 3_600_000;
+const MARKET_WARM_MIN_MARKETS = 8;
+const gMarketWarm = globalThis as {
+  __marketWarmLastSweep?: number;
+  __marketWarmRunning?: boolean;
+};
+
+async function warmUpcomingMarketBooks(allMatches: Awaited<ReturnType<typeof getAllMatches>>) {
+  if (gMarketWarm.__marketWarmRunning) return;
+  const now = Date.now();
+  const last = gMarketWarm.__marketWarmLastSweep || 0;
+  if (now - last < MARKET_WARM_SWEEP_MS) return;
+
+  const window = allMatches
+    .map(match => ({ match, kickoff: new Date(match.kickoffTime).getTime() }))
+    .filter(({ match, kickoff }) => {
+      const status = (match.status || '').toLowerCase();
+      if (!['scheduled', 'live', 'in_progress', 'halftime'].includes(status)) return false;
+      return Number.isFinite(kickoff) && kickoff > now - 3 * 3_600_000 && kickoff < now + MARKET_WARM_HORIZON_MS;
+    })
+    .sort((a, b) => a.kickoff - b.kickoff)
+    .slice(0, MARKET_WARM_LIMIT);
+
+  if (window.length === 0) return;
+  gMarketWarm.__marketWarmLastSweep = now;
+  gMarketWarm.__marketWarmRunning = true;
+
+  try {
+    const { warmMarketBook, hasRichMarketBook } = await import('@/lib/markets/market-book');
+    for (const { match } of window) {
+      const input = {
+        matchId: match.id,
+        homeTeam: match.homeTeam.name,
+        awayTeam: match.awayTeam.name,
+        kickoffTime: match.kickoffTime,
+        sportSlug: match.sport?.slug || 'football',
+        hasDraw: match.odds?.draw !== undefined || !['basketball', 'baseball', 'tennis', 'mma'].includes(match.sport?.slug || ''),
+      };
+      if (hasRichMarketBook(input, MARKET_WARM_MIN_MARKETS)) continue;
+      await warmMarketBook(input);
+    }
+  } catch (err) {
+    console.warn('[live-scores] market book warm failed:', err instanceof Error ? err.message : err);
+  } finally {
+    gMarketWarm.__marketWarmRunning = false;
   }
 }
 
