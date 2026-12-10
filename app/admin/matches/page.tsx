@@ -261,7 +261,7 @@ export default function AdminMatchesPage() {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-xs">
+            <table className="w-full text-xs">
               <thead>
                 <tr className="border-b bg-muted/40 text-left text-[11px] uppercase text-muted-foreground">
                   <th className="p-2">Match</th>

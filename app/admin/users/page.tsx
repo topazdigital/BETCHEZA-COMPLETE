@@ -1018,7 +1018,7 @@ export default function AdminUsersPage() {
             <div className="p-10 text-center text-xs text-muted-foreground">No users match those filters.</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px]">
+              <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/30 text-left text-[11px] uppercase text-muted-foreground">
                     <th className="p-2 px-3 font-medium w-8">
@@ -1075,7 +1075,7 @@ export default function AdminUsersPage() {
                       </td>
                       <td className="p-1.5 px-3">
                         <Select value={user.role} onValueChange={(v) => changeRole(user.id, v as Role)}>
-                          <SelectTrigger className={cn('h-7 w-28 px-2 text-[10px]', ROLE_COLORS[user.role])}>
+                          <SelectTrigger className={cn('h-7 w-20 px-1.5 text-[10px] sm:w-28 sm:px-2', ROLE_COLORS[user.role])}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

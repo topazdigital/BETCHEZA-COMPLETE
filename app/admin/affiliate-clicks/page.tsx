@@ -310,13 +310,13 @@ export default function AffiliateClicksPage() {
                   <tr className="border-b border-border text-left">
                     <th className="pb-2 font-medium">Bookmaker</th>
                     <th className="pb-2 font-medium text-right">Clicks</th>
-                    <th className="pb-2 font-medium text-right">Sign-ups</th>
+                    <th className="pb-2 font-medium text-right hidden sm:table-cell">Sign-ups</th>
                     <th className="pb-2 font-medium text-right">CR%</th>
-                    <th className="pb-2 font-medium text-right">Deposits</th>
-                    <th className="pb-2 font-medium text-right">Depositors</th>
+                    <th className="pb-2 font-medium text-right hidden sm:table-cell">Deposits</th>
+                    <th className="pb-2 font-medium text-right hidden md:table-cell">Depositors</th>
                     <th className="pb-2 font-medium text-right">Revenue</th>
-                    <th className="pb-2 font-medium text-right">RPC</th>
-                    <th className="pb-2 font-medium text-right">ARPU</th>
+                    <th className="pb-2 font-medium text-right hidden md:table-cell">RPC</th>
+                    <th className="pb-2 font-medium text-right hidden md:table-cell">ARPU</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -324,17 +324,17 @@ export default function AffiliateClicksPage() {
                     <tr key={f.bookmakerId} className="border-b border-border last:border-0 hover:bg-muted/30">
                       <td className="py-1.5 font-medium">{f.bookmakerName}</td>
                       <td className="py-1.5 text-right tabular-nums">{f.clicks.toLocaleString()}</td>
-                      <td className="py-1.5 text-right tabular-nums">{f.signups.toLocaleString()}</td>
+                      <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{f.signups.toLocaleString()}</td>
                       <td className="py-1.5 text-right tabular-nums">
                         <span className={f.conversionRate >= 5 ? 'text-emerald-600 font-medium' : f.conversionRate > 0 ? '' : 'text-muted-foreground'}>
                           {f.conversionRate.toFixed(2)}%
                         </span>
                       </td>
-                      <td className="py-1.5 text-right tabular-nums">{f.deposits.toLocaleString()}</td>
-                      <td className="py-1.5 text-right tabular-nums">{f.uniqueDepositors.toLocaleString()}</td>
+                      <td className="py-1.5 text-right tabular-nums hidden sm:table-cell">{f.deposits.toLocaleString()}</td>
+                      <td className="py-1.5 text-right tabular-nums hidden md:table-cell">{f.uniqueDepositors.toLocaleString()}</td>
                       <td className="py-1.5 text-right tabular-nums font-medium">{formatMoney(f.revenue)}</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatMoney(f.revenuePerClick)}</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatMoney(f.arpu)}</td>
+                      <td className="py-1.5 text-right tabular-nums hidden md:table-cell">{formatMoney(f.revenuePerClick)}</td>
+                      <td className="py-1.5 text-right tabular-nums hidden md:table-cell">{formatMoney(f.arpu)}</td>
                     </tr>
                   ))}
                 </tbody>

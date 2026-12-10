@@ -121,10 +121,10 @@ export default function AdminPredictionsPage() {
                   <th className="p-2">Match</th>
                   <th className="p-2">Pick</th>
                   <th className="p-2 text-right">Odds</th>
-                  <th className="p-2 text-right">Stake</th>
-                  <th className="p-2 text-right">Conf.</th>
+                  <th className="p-2 text-right hidden sm:table-cell">Stake</th>
+                  <th className="p-2 text-right hidden md:table-cell">Conf.</th>
                   <th className="p-2">Status</th>
-                  <th className="p-2">Created</th>
+                  <th className="p-2 hidden md:table-cell">Created</th>
                   <th className="p-2"></th>
                 </tr>
               </thead>
@@ -156,14 +156,14 @@ export default function AdminPredictionsPage() {
                       <div className="text-[10px] text-muted-foreground">{p.market}</div>
                     </td>
                     <td className="p-2 text-right font-bold tabular-nums">{p.odds.toFixed(2)}</td>
-                    <td className="p-2 text-right tabular-nums">{p.stake}u</td>
-                    <td className="p-2 text-right tabular-nums">{p.confidence}%</td>
+                    <td className="p-2 text-right tabular-nums hidden sm:table-cell">{p.stake}u</td>
+                    <td className="p-2 text-right tabular-nums hidden md:table-cell">{p.confidence}%</td>
                     <td className="p-2">
                       <Badge variant={p.status === "won" ? "default" : p.status === "lost" ? "destructive" : "secondary"} className="text-[10px]">
                         {p.status}
                       </Badge>
                     </td>
-                    <td className="p-2 text-[10px] text-muted-foreground whitespace-nowrap">{format(new Date(p.createdAt), 'MMM d HH:mm')}</td>
+                    <td className="p-2 text-[10px] text-muted-foreground whitespace-nowrap hidden md:table-cell">{format(new Date(p.createdAt), 'MMM d HH:mm')}</td>
                     <td className="p-2">
                       <Link href={`/matches/${matchToSlug(p.match.id, p.match.homeTeam, p.match.awayTeam)}`} className="text-muted-foreground hover:text-primary">
                         <ExternalLink className="h-3.5 w-3.5" />

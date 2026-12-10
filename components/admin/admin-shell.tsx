@@ -375,7 +375,7 @@ export function AdminShell({ children, user }: AdminShellProps) {
           </div>
         </header>
 
-        <main className="p-2 md:p-3 min-w-0">
+        <main className="admin-scope p-2 md:p-3 min-w-0">
           {children}
         </main>
       </div>

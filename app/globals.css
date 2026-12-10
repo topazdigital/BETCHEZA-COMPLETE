@@ -213,6 +213,27 @@
   display: none;
 }
 
+/* Admin data tables: fit the phone screen instead of scrolling sideways. */
+@media (max-width: 640px) {
+  .admin-scope table {
+    min-width: 0 !important;
+    width: 100%;
+    table-layout: auto;
+    font-size: 11px;
+  }
+  .admin-scope table th,
+  .admin-scope table td {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  .admin-scope table td {
+    overflow-wrap: anywhere;
+  }
+  .admin-scope table .truncate {
+    max-width: 8rem;
+  }
+}
+
 /* Smooth scrolling, unless the user asks for less motion */
 @media (prefers-reduced-motion: no-preference) {
   html {

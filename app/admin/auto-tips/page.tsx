@@ -259,12 +259,12 @@ export default function AdminAutoTipsPage() {
               {filteredMatches.length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-muted-foreground">No upcoming matches.</p>
               ) : (
-                <table className="w-full min-w-[400px] text-xs">
+                <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-muted/60 text-[10px] uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="w-7 px-2 py-1"></th>
                       <th className="px-2 py-1 text-left">Match</th>
-                      <th className="px-2 py-1 text-left">League</th>
+                      <th className="px-2 py-1 text-left hidden sm:table-cell">League</th>
                       <th className="px-2 py-1 text-left">Kickoff</th>
                     </tr>
                   </thead>
@@ -293,7 +293,7 @@ export default function AdminAutoTipsPage() {
                             <div className="font-medium">{m.homeTeam.name} <span className="text-muted-foreground">vs</span> {m.awayTeam.name}</div>
                             <div className="text-[10px] text-muted-foreground">{m.sport.name}</div>
                           </td>
-                          <td className="px-2 py-1.5 text-muted-foreground">{m.league.name}</td>
+                          <td className="px-2 py-1.5 text-muted-foreground hidden sm:table-cell">{m.league.name}</td>
                           <td className="px-2 py-1.5 text-muted-foreground">
                             {m.kickoffTime ? formatDistanceToNow(new Date(m.kickoffTime), { addSuffix: true }) : '—'}
                           </td>

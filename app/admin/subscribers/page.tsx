@@ -359,7 +359,7 @@ function TipsterSubscriptionsPanel() {
                     <th className="px-3 py-2 font-medium">Subscriber</th>
                     <th className="px-3 py-2 font-medium">Tipster</th>
                     <th className="px-3 py-2 font-medium text-right">Paid</th>
-                    <th className="px-3 py-2 font-medium">Subscribed</th>
+                    <th className="px-3 py-2 font-medium hidden sm:table-cell">Subscribed</th>
                     <th className="px-3 py-2 font-medium">Expires</th>
                     <th className="px-3 py-2 font-medium text-right">Status</th>
                   </tr>
@@ -375,7 +375,7 @@ function TipsterSubscriptionsPanel() {
                         <td className="px-3 py-2">
                           <div className="font-medium text-foreground">{s.subscriber_name}</div>
                           <div className="text-[10px] text-muted-foreground">@{s.subscriber_username}</div>
-                          <div className="text-[10px] text-muted-foreground">{s.subscriber_email}</div>
+                          <div className="text-[10px] text-muted-foreground hidden sm:block">{s.subscriber_email}</div>
                         </td>
                         <td className="px-3 py-2">
                           <div className="font-medium">{s.tipster_name}</div>
@@ -384,7 +384,7 @@ function TipsterSubscriptionsPanel() {
                         <td className="px-3 py-2 text-right font-medium whitespace-nowrap">
                           {s.currency} {Number(s.price).toLocaleString()}
                         </td>
-                        <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{fmtDate(s.created_at)}</td>
+                        <td className="px-3 py-2 text-muted-foreground whitespace-nowrap hidden sm:table-cell">{fmtDate(s.created_at)}</td>
                         <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{fmtDate(s.expires_at)}</td>
                         <td className="px-3 py-2 text-right whitespace-nowrap">
                           {isActive ? (
@@ -582,11 +582,11 @@ export default function AdminSubscribersPage() {
                       />
                     </th>
                     <th className="px-3 py-2 font-medium">Email</th>
-                    <th className="px-3 py-2 font-medium">Source</th>
-                    <th className="px-3 py-2 font-medium">Topics</th>
-                    <th className="px-3 py-2 font-medium">Verified</th>
+                    <th className="px-3 py-2 font-medium hidden sm:table-cell">Source</th>
+                    <th className="px-3 py-2 font-medium hidden md:table-cell">Topics</th>
+                    <th className="px-3 py-2 font-medium hidden sm:table-cell">Verified</th>
                     <th className="px-3 py-2 font-medium">Status</th>
-                    <th className="px-3 py-2 font-medium">Joined</th>
+                    <th className="px-3 py-2 font-medium hidden md:table-cell">Joined</th>
                     <th className="px-3 py-2 font-medium"></th>
                   </tr>
                 </thead>
@@ -604,8 +604,8 @@ export default function AdminSubscribersPage() {
                           )}
                         </td>
                         <td className="px-3 py-1.5 font-medium">{s.email}</td>
-                        <td className="px-3 py-1.5 text-muted-foreground">{s.source ?? '—'}</td>
-                        <td className="px-3 py-1.5">
+                        <td className="px-3 py-1.5 text-muted-foreground hidden sm:table-cell">{s.source ?? '—'}</td>
+                        <td className="px-3 py-1.5 hidden md:table-cell">
                           <div className="flex flex-wrap gap-1">
                             {(s.topics ?? []).map((t) => (
                               <Badge key={t} variant="secondary" className="text-[9px] h-4 px-1.5">{t}</Badge>
@@ -613,7 +613,7 @@ export default function AdminSubscribersPage() {
                             {(s.topics ?? []).length === 0 && <span className="text-[10px] text-muted-foreground">—</span>}
                           </div>
                         </td>
-                        <td className="px-3 py-1.5">
+                        <td className="px-3 py-1.5 hidden sm:table-cell">
                           {s.isVerified
                             ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                             : <XCircle className="h-3.5 w-3.5 text-muted-foreground" />}
@@ -623,7 +623,7 @@ export default function AdminSubscribersPage() {
                             ? <Badge variant="destructive" className="h-4 text-[9px] px-1.5">Unsubscribed</Badge>
                             : <Badge variant="default" className="h-4 text-[9px] px-1.5 bg-emerald-500 hover:bg-emerald-600">Active</Badge>}
                         </td>
-                        <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap hidden md:table-cell">
                           {s.createdAt ? (
                             <span title={new Date(s.createdAt).toLocaleString()}>
                               {new Date(s.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}

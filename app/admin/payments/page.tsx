@@ -56,10 +56,10 @@ export default function AdminPaymentsPage() {
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-[11px] uppercase text-muted-foreground">
                     <th className="p-2">Gateway</th>
-                    <th className="p-2">Provider</th>
-                    <th className="p-2">Type</th>
+                    <th className="p-2 hidden sm:table-cell">Provider</th>
+                    <th className="p-2 hidden sm:table-cell">Type</th>
                     <th className="p-2">Status</th>
-                    <th className="p-2">Currencies</th>
+                    <th className="p-2 hidden md:table-cell">Currencies</th>
                     <th className="p-2"></th>
                   </tr>
                 </thead>
@@ -73,14 +73,14 @@ export default function AdminPaymentsPage() {
                   {gateways.map(g => (
                     <tr key={g.id} className="border-b hover:bg-muted/30">
                       <td className="p-2 font-semibold flex items-center gap-1.5"><CreditCard className="h-3.5 w-3.5 text-muted-foreground" />{g.name}</td>
-                      <td className="p-2 text-muted-foreground">{g.provider}</td>
-                      <td className="p-2 text-muted-foreground capitalize">{g.type.replace('_', ' ')}</td>
+                      <td className="p-2 text-muted-foreground hidden sm:table-cell">{g.provider}</td>
+                      <td className="p-2 text-muted-foreground capitalize hidden sm:table-cell">{g.type.replace('_', ' ')}</td>
                       <td className="p-2">
                         <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${g.enabled ? 'bg-emerald-500/15 text-emerald-700' : 'bg-muted text-muted-foreground'}`}>
                           {g.enabled ? 'Live' : 'Off'}
                         </span>
                       </td>
-                      <td className="p-2 text-[10px] text-muted-foreground truncate max-w-[180px]">{(g.currencies || []).join(', ') || '—'}</td>
+                      <td className="p-2 text-[10px] text-muted-foreground truncate max-w-[180px] hidden md:table-cell">{(g.currencies || []).join(', ') || '—'}</td>
                       <td className="p-2">
                         <Link href="/admin/payment-gateways" className="text-muted-foreground hover:text-primary">
                           <ExternalLink className="h-3.5 w-3.5" />

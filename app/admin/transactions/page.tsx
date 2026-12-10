@@ -259,9 +259,9 @@ export default function AdminTransactionsPage() {
                     <th className="px-3 py-2 text-left font-medium">User</th>
                     <th className="px-3 py-2 text-left font-medium">Type</th>
                     <th className="px-3 py-2 text-right font-medium">Amount</th>
-                    <th className="px-3 py-2 text-left font-medium">Method</th>
+                    <th className="px-3 py-2 text-left font-medium hidden sm:table-cell">Method</th>
                     <th className="px-3 py-2 text-left font-medium">Status</th>
-                    <th className="px-3 py-2 text-left font-medium">Date</th>
+                    <th className="px-3 py-2 text-left font-medium hidden sm:table-cell">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -306,7 +306,7 @@ export default function AdminTransactionsPage() {
                       )}>
                         {txn.amount >= 0 ? '+' : ''}{txn.amount.toLocaleString()} {txn.currency}
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5 hidden sm:table-cell">
                         {txn.method ? (
                           <Badge
                             variant="outline"
@@ -325,7 +325,7 @@ export default function AdminTransactionsPage() {
                       <td className="px-3 py-2.5">
                         <StatusBadge status={txn.status} />
                       </td>
-                      <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap hidden sm:table-cell">
                         {new Date(txn.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                         <br />
                         <span className="text-[10px]">

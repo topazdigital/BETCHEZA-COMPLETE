@@ -183,12 +183,12 @@ export default function AdminTipstersPage() {
                 <thead>
                   <tr className="border-b bg-muted/30 text-left text-[11px] uppercase text-muted-foreground">
                     <th className="p-2 px-3 font-medium">Tipster</th>
-                    <th className="p-2 px-3 font-medium">Source</th>
+                    <th className="p-2 px-3 font-medium hidden sm:table-cell">Source</th>
                     <th className="p-2 px-3 font-medium text-right">Tips</th>
                     <th className="p-2 px-3 font-medium text-right">Win&nbsp;%</th>
-                    <th className="p-2 px-3 font-medium text-right">ROI</th>
-                    <th className="p-2 px-3 font-medium text-right">Followers</th>
-                    <th className="p-2 px-3 font-medium text-right">Plan</th>
+                    <th className="p-2 px-3 font-medium text-right hidden md:table-cell">ROI</th>
+                    <th className="p-2 px-3 font-medium text-right hidden md:table-cell">Followers</th>
+                    <th className="p-2 px-3 font-medium text-right hidden sm:table-cell">Plan</th>
                     <th className="p-2 px-3 font-medium"></th>
                   </tr>
                 </thead>
@@ -214,7 +214,7 @@ export default function AdminTipstersPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-1.5 px-3">
+                      <td className="p-1.5 px-3 hidden sm:table-cell">
                         <Badge variant="outline" className={cn(
                           'text-[9px] h-4 px-1',
                           t.isFake ? 'border-purple-500/30 text-purple-500' : 'border-emerald-500/30 text-emerald-500',
@@ -226,11 +226,11 @@ export default function AdminTipstersPage() {
                       <td className="p-1.5 px-3 text-right">
                         <span className={cn("tabular-nums", t.winRate >= 60 ? 'font-semibold text-emerald-500' : '')}>{t.winRate}%</span>
                       </td>
-                      <td className="p-1.5 px-3 text-right">
+                      <td className="p-1.5 px-3 text-right hidden md:table-cell">
                         <span className={cn("tabular-nums", t.roi > 0 ? 'text-emerald-500 font-medium' : 'text-red-500')}>+{t.roi}%</span>
                       </td>
-                      <td className="p-1.5 px-3 text-right tabular-nums">{t.followers.toLocaleString()}</td>
-                      <td className="p-1.5 px-3 text-right">
+                      <td className="p-1.5 px-3 text-right tabular-nums hidden md:table-cell">{t.followers.toLocaleString()}</td>
+                      <td className="p-1.5 px-3 text-right hidden sm:table-cell">
                         {t.isPro
                           ? <Badge className="bg-primary text-[9px] h-4 px-1"><Star className="mr-0.5 h-2 w-2" />PRO</Badge>
                           : <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Free</span>}

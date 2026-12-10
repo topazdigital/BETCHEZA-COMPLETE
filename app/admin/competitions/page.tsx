@@ -730,11 +730,11 @@ export default function AdminCompetitionsPage() {
         </Card>
       ) : (
         <div className="rounded-lg border border-border bg-card overflow-hidden overflow-x-auto">
-          <table className="w-full min-w-[540px] text-xs">
+          <table className="w-full text-xs">
             <thead className="bg-muted/30">
               <tr className="border-b border-border">
                 <th className="px-2.5 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Name</th>
-                <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Type</th>
+                <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground hidden sm:table-cell">Type</th>
                 <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Status</th>
                 <th className="px-2 py-1.5 text-left text-[10px] font-medium uppercase tracking-wider text-muted-foreground hidden md:table-cell">Scope</th>
                 <th className="px-2 py-1.5 text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Tipsters</th>
@@ -761,7 +761,7 @@ export default function AdminCompetitionsPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 capitalize text-muted-foreground">{c.type}</td>
+                  <td className="px-2 py-1.5 capitalize text-muted-foreground hidden sm:table-cell">{c.type}</td>
                   <td className="px-2 py-1.5">
                     <Badge variant="outline" className={cn(
                       'h-4 text-[9px] px-1.5 capitalize',
