@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useAuthModal } from '@/contexts/auth-modal-context';
 import { SiteLogo } from '@/components/ui/site-logo';
+import { LeaguePicker } from '@/components/tipsters/league-picker';
 
 const countries = [
   { code: 'AF', name: 'Afghanistan', dialCode: '+93', flag: '🇦🇫' },
@@ -1482,15 +1483,11 @@ function RegisterPanel() {
               <Label htmlFor="modal-tip-specialties" className="text-xs">
                 Leagues or markets you focus on <span className="text-destructive">*</span>
               </Label>
-              <Input
+              <LeaguePicker
                 id="modal-tip-specialties"
-                placeholder="e.g. EPL, La Liga, over 2.5 goals"
                 value={tipsterSpecialties}
-                onChange={(e) => setTipsterSpecialties(e.target.value)}
-                required
-                maxLength={120}
+                onChange={setTipsterSpecialties}
                 disabled={isLoading}
-                className="h-8 text-xs"
               />
             </div>
 

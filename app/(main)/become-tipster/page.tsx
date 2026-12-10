@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuthModal } from '@/contexts/auth-modal-context';
+import { LeaguePicker } from '@/components/tipsters/league-picker';
 
 interface ApplicationRow {
   id: string;
@@ -274,13 +275,15 @@ export default function BecomeTipsterPage() {
 
               <div>
                 <Label htmlFor="specialties">Sports / leagues you focus on *</Label>
-                <Input
+                <LeaguePicker
                   id="specialties"
-                  required
-                  placeholder="e.g. EPL, La Liga, BTTS & Over 2.5 markets"
                   value={specialties}
-                  onChange={(e) => setSpecialties(e.target.value)}
+                  onChange={setSpecialties}
+                  disabled={submitting}
                 />
+                <p className="text-xs text-muted-foreground">
+                  Start typing a league and pick it from the list. A market (like “Over 2.5”) also works.
+                </p>
               </div>
 
               <div>

@@ -135,6 +135,24 @@ export const ESPN_LEAGUE_ALIASES: Record<string, string> = {
   'conmebol-libertadores': 'copa-libertadores',
 };
 
+/** Names people actually type on the signup form. */
+export const COMMON_LEAGUE_ALIASES: Record<string, string> = {
+  epl: 'premier-league',
+  'english premier league': 'premier-league',
+  bpl: 'premier-league',
+  ucl: 'champions-league',
+  'uefa champions league': 'champions-league',
+  uel: 'europa-league',
+  laliga: 'la-liga',
+  'la liga': 'la-liga',
+  seriea: 'serie-a',
+  kpl: 'kenya-premier-league',
+  npfl: 'nigerian-premier-league',
+  psl: 'south-african-premier-soccer-league',
+  efl: 'efl-championship',
+  'championship': 'efl-championship',
+};
+
 /** Resolve any incoming slug to a canonical league slug from ALL_LEAGUES. */
 export function resolveLeagueSlug(input: string): string | null {
   if (!input) return null;

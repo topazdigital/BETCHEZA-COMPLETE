@@ -14,6 +14,7 @@ import {
   type TipMatchData,
 } from '@/lib/auto-tips-store';
 import { getAllMatches, type UnifiedMatch } from '@/lib/api/unified-sports-api';
+import { listApplicationsForUser } from '@/lib/tipster-applications-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,7 +115,7 @@ interface DbUserRow {
   subscription_price: number | null;
 }
 
-function dbUserToShape(row: DbUserRow): TipsterShape {
+function dbUserToShape(row: DbUserRow, specialties?: string[]): TipsterShape {
   const countryCode = row.country_code || 'KE';
   return {
     id: row.id,
@@ -136,7 +137,7 @@ function dbUserToShape(row: DbUserRow): TipsterShape {
     isPro: !!row.is_pro,
     subscriptionPrice: row.subscription_price != null ? Number(row.subscription_price) : null,
     currency: 'KES',
-    specialties: ['Football', 'Premier League', 'KPL'],
+    specialties: specialties && specialties.length > 0 ? specialties : ['Football'],
     verified: !!row.is_verified,
     country: COUNTRY_NAMES[countryCode] || countryCode,
     countryCode,
@@ -162,7 +163,28 @@ async function getRealTipsterFromDb(id: string): Promise<TipsterShape | null> {
       numericId != null ? [numericId, id] : [id]
     );
     if (!result.rows.length) return null;
-    return dbUserToShape(result.rows[0]);
+    const row = result.rows[0];
+
+    // Use the leagues the tipster picked during signup/application instead of
+    // a placeholder list. The approved application is the source of truth.
+    let specialties: string[] | undefined;
+    try {
+      const apps = await listApplicationsForUser(row.id);
+      const approved = apps
+        .filter((a) => a.status === 'approved')
+        .sort((a, b) => String(b.reviewedAt || b.createdAt).localeCompare(String(a.reviewedAt || a.createdAt)))[0];
+      if (approved?.specialties) {
+        specialties = approved.specialties
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 6);
+      }
+    } catch {
+      /* fall back to the generic label */
+    }
+
+    return dbUserToShape(row, specialties);
   } catch {
     return null;
   }

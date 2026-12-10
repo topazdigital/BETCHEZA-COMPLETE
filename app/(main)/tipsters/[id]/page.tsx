@@ -20,6 +20,7 @@ import { matchToSlug } from "@/lib/utils/match-url"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
+import { leagueHrefForName } from "@/lib/utils/league-link"
 import { useAuth } from "@/contexts/auth-context"
 import { FollowTipsterButton } from "@/components/tipsters/follow-tipster-button"
 import { useRouter } from "next/navigation"
@@ -563,13 +564,26 @@ export default function TipsterProfilePage({ params }: PageProps) {
                   </div>
                 </div>
                 
-                {/* Specialties */}
+                {/* Specialties — a known league opens its league page. */}
                 <div className="flex flex-wrap gap-1 mb-3">
-                  {tipster.specialties.map((spec: string) => (
-                    <Badge key={spec} variant="secondary" className="text-[10px] px-1.5 py-0">
-                      {spec}
-                    </Badge>
-                  ))}
+                  {tipster.specialties.map((spec: string) => {
+                    const href = leagueHrefForName(spec);
+                    const badge = (
+                      <Badge
+                        variant="secondary"
+                        className={cn('text-[10px] px-1.5 py-0', href && 'hover:bg-primary/15 hover:text-primary')}
+                      >
+                        {spec}
+                      </Badge>
+                    );
+                    return href ? (
+                      <Link key={spec} href={href} title={`Open the ${spec} league page`}>
+                        {badge}
+                      </Link>
+                    ) : (
+                      <span key={spec}>{badge}</span>
+                    );
+                  })}
                 </div>
                 
                 {/* Actions */}
