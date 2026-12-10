@@ -35,6 +35,9 @@ export default function BecomeTipsterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // Set when the user picked the tipster role and signed up with a social
+  // provider. They land here to finish the one missing step.
+  const [welcomeTipster, setWelcomeTipster] = useState(false);
 
   // Form state
   const [pitch, setPitch] = useState('');
@@ -60,6 +63,11 @@ export default function BecomeTipsterPage() {
     }
   }
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setWelcomeTipster(new URLSearchParams(window.location.search).get('welcome') === 'tipster');
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -172,6 +180,20 @@ export default function BecomeTipsterPage() {
               You&apos;re already a tipster. Head to your{' '}
               <Link className="font-semibold text-primary hover:underline" href="/dashboard">dashboard</Link>
               {' '}to post your next pick.
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {signedIn && welcomeTipster && !isAlreadyTipster && !pendingApp && (
+        <Card className="mb-6 border-primary/40 bg-primary/5">
+          <CardContent className="flex items-start gap-3 p-4 text-sm">
+            <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div>
+              <p className="font-semibold">Your tipster account is ready.</p>
+              <p className="mt-1 text-muted-foreground">
+                One step left. Fill the short form below and an admin will review it. You can use the site while you wait.
+              </p>
             </div>
           </CardContent>
         </Card>

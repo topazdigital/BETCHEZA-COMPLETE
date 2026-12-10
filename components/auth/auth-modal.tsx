@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { useAuth } from '@/contexts/auth-context';
 import { useAuthModal } from '@/contexts/auth-modal-context';
+import { SiteLogo } from '@/components/ui/site-logo';
 
 const countries = [
   { code: 'AF', name: 'Afghanistan', dialCode: '+93', flag: '🇦🇫' },
@@ -221,9 +222,7 @@ export function AuthModal() {
         <div className="bg-gradient-to-br from-primary/10 via-background to-background px-4 pt-4 pb-1.5">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
-                <span className="font-mono text-xs font-bold text-primary-foreground">B</span>
-              </div>
+              <SiteLogo className="h-7 w-7 rounded-lg" />
               {meta.title}
             </DialogTitle>
             <DialogDescription className="text-xs">{meta.desc}</DialogDescription>
@@ -280,54 +279,99 @@ export function AuthModal() {
 // -- Social buttons (Google, Facebook, Apple, GitHub) --------------------
 type Provider = 'google' | 'facebook' | 'apple' | 'github';
 
-function startOAuth(provider: Provider) {
+const PROVIDER_LABEL: Record<Provider, string> = {
+  google: 'Google',
+  facebook: 'Facebook',
+  apple: 'Apple',
+  github: 'GitHub',
+};
+
+const PROVIDER_ICON: Record<Provider, () => React.ReactElement> = {
+  google: GoogleIcon,
+  facebook: FacebookIcon,
+  apple: AppleIcon,
+  github: GithubIcon,
+};
+
+function startOAuth(provider: Provider, next?: string) {
   // Always use a full reload — the OAuth callback redirects back to the
   // app after the provider sets a session cookie.
-  const next = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/';
-  window.location.href = `/api/auth/oauth/${provider}/start?next=${encodeURIComponent(next)}`;
+  const target = next
+    || (typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/');
+  window.location.href = `/api/auth/oauth/${provider}/start?next=${encodeURIComponent(target)}`;
 }
 
-function SocialButtons({ mode }: { mode: 'login' | 'register' }) {
+/**
+ * Only the providers the admin switched on AND filled in are shown.
+ * A null value means "not loaded yet" — we show nothing instead of
+ * flashing buttons that would fail.
+ */
+function useReadyProviders(): Provider[] | null {
+  const [providers, setProviders] = useState<Provider[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/auth/oauth/providers', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return;
+        const list = Array.isArray(d?.providers) ? (d.providers as Provider[]) : [];
+        setProviders(list);
+      })
+      .catch(() => { if (alive) setProviders([]); });
+    return () => { alive = false; };
+  }, []);
+
+  return providers;
+}
+
+function SocialButtons({ mode, role }: { mode: 'login' | 'register'; role?: 'bettor' | 'tipster' }) {
+  const providers = useReadyProviders();
   const verb = mode === 'login' ? 'Continue' : 'Sign up';
+  const isTipster = mode === 'register' && role === 'tipster';
+
+  function go(provider: Provider) {
+    // A tipster signup keeps the choice: the callback lands on the
+    // tipster form, so the account never starts as a plain follower.
+    startOAuth(provider, isTipster ? '/become-tipster?welcome=tipster' : undefined);
+  }
+
+  if (!providers || providers.length === 0) return null;
+
+  const google = providers.includes('google');
+  const rest = providers.filter((p) => p !== 'google');
+
   return (
     <div className="space-y-1.5">
-      <button
-        type="button"
-        onClick={() => startOAuth('google')}
-        className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-3 py-1 text-xs font-medium hover:bg-muted"
-      >
-        <GoogleIcon />
-        {verb} with Google
-      </button>
-      <div className="grid grid-cols-3 gap-1.5">
+      {google && (
         <button
           type="button"
-          onClick={() => startOAuth('facebook')}
-          className="flex h-8 items-center justify-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
-          title="Facebook"
+          onClick={() => go('google')}
+          className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-3 py-1 text-xs font-medium hover:bg-muted"
         >
-          <FacebookIcon />
-          <span className="hidden sm:inline">Facebook</span>
+          <GoogleIcon />
+          {verb} with Google
         </button>
-        <button
-          type="button"
-          onClick={() => startOAuth('apple')}
-          className="flex h-8 items-center justify-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
-          title="Apple"
-        >
-          <AppleIcon />
-          <span className="hidden sm:inline">Apple</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => startOAuth('github')}
-          className="flex h-8 items-center justify-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium hover:bg-muted"
-          title="GitHub"
-        >
-          <GithubIcon />
-          <span className="hidden sm:inline">GitHub</span>
-        </button>
-      </div>
+      )}
+      {rest.length > 0 && (
+        <div className={`grid gap-1.5 ${rest.length === 1 ? 'grid-cols-1' : rest.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {rest.map((provider) => {
+            const Icon = PROVIDER_ICON[provider];
+            return (
+              <button
+                key={provider}
+                type="button"
+                onClick={() => go(provider)}
+                className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-muted"
+                title={`${verb} with ${PROVIDER_LABEL[provider]}`}
+              >
+                <Icon />
+                <span className="truncate">{PROVIDER_LABEL[provider]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="relative my-2">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t border-border" />
@@ -338,7 +382,9 @@ function SocialButtons({ mode }: { mode: 'login' | 'register' }) {
       </div>
       {mode === 'register' && (
         <p className="text-center text-[10px] leading-snug text-muted-foreground">
-          Social sign-up starts a follower account. You can apply as a tipster later.
+          {isTipster
+            ? 'You picked tipster. After sign-in we open the tipster form.'
+            : 'Social sign-up starts a follower account. You can apply as a tipster later.'}
         </p>
       )}
     </div>
@@ -1236,7 +1282,7 @@ function RegisterPanel() {
         </button>
       </div>
 
-      <SocialButtons mode="register" />
+      <SocialButtons mode="register" role={accountType} />
       <form onSubmit={handleSubmit} className="space-y-2.5">
         {error && (
           <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
