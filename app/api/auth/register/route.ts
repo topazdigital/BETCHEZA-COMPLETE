@@ -10,6 +10,7 @@ import { recordSignup } from '@/lib/affiliate-clicks-store';
 import { cookies } from 'next/headers';
 import { logAdminEvent } from '@/lib/admin-events-store';
 import { getReferrerByCode, recordReferral } from '@/lib/referral-store';
+import { createApplication } from '@/lib/tipster-applications-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,6 +129,18 @@ export async function POST(request: Request) {
 
     const { email, password, username, displayName, phone, countryCode, captchaToken, captchaId } = body;
 
+    // Signup starts with a role choice: a normal follower account, or a
+    // tipster account that also sends an application to the admin queue.
+    const accountType: 'bettor' | 'tipster' = body.accountType === 'tipster' ? 'tipster' : 'bettor';
+    const tipsterInput = (body.tipster ?? {}) as {
+      specialties?: unknown;
+      pitch?: unknown;
+      experience?: unknown;
+    };
+    const tipsterSpecialties = String(tipsterInput.specialties || '').trim();
+    const tipsterPitch = String(tipsterInput.pitch || '').trim();
+    const tipsterExperience = String(tipsterInput.experience || '').trim();
+
     // Captcha is required for every signup to keep automated account creation
     // out. The provider (Turnstile / reCAPTCHA / math fallback) is decided
     // server-side in lib/captcha.ts.
@@ -161,12 +174,29 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validate the tipster step before we create anything, so a bad
+    // application cannot leave a half-finished account behind.
+    if (accountType === 'tipster') {
+      if (tipsterSpecialties.length < 3) {
+        return NextResponse.json(
+          { success: false, error: 'List at least one league or market you focus on.' },
+          { status: 400 },
+        );
+      }
+      if (tipsterPitch.length < 40) {
+        return NextResponse.json(
+          { success: false, error: 'Your tipster pitch needs at least 40 characters.' },
+          { status: 400 },
+        );
+      }
+    }
+
     const passwordHash = await hashPassword(password);
 
     let newUser: {
       id: number; email: string; phone: string | null; country_code: string | null;
       password_hash: string; google_id: null; username: string; display_name: string;
-      avatar_url: null; bio: null; role: 'user'; balance: number; timezone: string;
+      avatar_url: string | null; bio: null; role: 'user'; balance: number; timezone: string;
       odds_format: 'decimal'; is_verified: boolean; created_at: Date;
     };
 
@@ -200,6 +230,31 @@ export async function POST(request: Request) {
       }
     } else {
       return NextResponse.json({ success: false, error: 'Database unavailable. Please try again later.' }, { status: 503 });
+    }
+
+    // ── Tipster signup: the user stays role 'user' until an admin approves
+    // the application. The row lands in the same admin queue that
+    // /become-tipster feeds, so there is one review flow.
+    let tipsterApplicationId: string | undefined;
+    let tipsterApplicationSaved = false;
+    if (accountType === 'tipster') {
+      try {
+        const application = await createApplication({
+          userId: newUser.id,
+          username: newUser.username,
+          displayName: newUser.display_name,
+          email: newUser.email,
+          pitch: tipsterPitch,
+          specialties: tipsterSpecialties,
+          experience: tipsterExperience || undefined,
+        });
+        tipsterApplicationId = application.id;
+        tipsterApplicationSaved = true;
+      } catch (e) {
+        // The account is good, but the review row did not save. Tell the
+        // client so the user can send it again from /become-tipster.
+        console.error('[auth/register] tipster application failed:', e);
+      }
     }
 
     // ── Affiliate attribution: if this user clicked through a bookmaker
@@ -303,6 +358,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       verifyRequired: true,
+      accountType,
+      tipsterApplicationId,
+      tipsterApplicationSaved,
       user: {
         id: newUser.id,
         email: newUser.email,

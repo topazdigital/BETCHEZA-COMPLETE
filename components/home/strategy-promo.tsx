@@ -25,10 +25,10 @@ const POPUP_DELAY_MS = 8_000;
 const WEEKLY_TARGET_PAYOUTS = 165_000;
 
 const planDays = [
-  { day: '01', label: 'Start today' },
-  { day: '02', label: 'Follow the picks' },
-  { day: '03', label: 'Keep your record' },
-  { day: '04–07', label: 'Complete your plan' },
+  { day: '01', label: 'Join and get day 1' },
+  { day: '02', label: 'Get the next pick' },
+  { day: '03', label: 'Check the result' },
+  { day: '04–07', label: 'Repeat for 7 days' },
 ];
 
 function hasActiveDismissal() {
@@ -84,10 +84,10 @@ function StrategyPlanVisual() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#c7ef67]">
-              Your week, mapped
+              How the week works
             </p>
             <p className="mt-1 text-sm font-semibold text-white/90">
-              7 days. One clear routine.
+              One pick each day. Seven days.
             </p>
           </div>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c7ef67]/20 bg-[#c7ef67]/10 text-[#c7ef67]">
@@ -167,17 +167,17 @@ export function StrategyPromo() {
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#c7ef67]/25 bg-[#c7ef67]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d7f69a]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#c7ef67]" aria-hidden="true" />
-              The Betcheza weekly strategy
+              The Betcheza weekly plan
             </div>
             <h2
               id="strategy-promo-title"
               className="max-w-xl text-balance text-[1.7rem] font-black leading-[1.08] tracking-[-0.045em] sm:text-3xl lg:text-[2.65rem]"
             >
-              Make your next seven days
-               <span className="text-[#93c5fd]"> easier to follow.</span>
+              One football pick a day.
+               <span className="text-[#93c5fd]"> For seven days.</span>
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/70 sm:text-[15px]">
-              A daily football-picks plan with a clear start, a simple routine, and your week laid out in one place.
+              Join the weekly plan and we send you one pick each day, with a short reason for it. Day 1 starts the moment you join.
             </p>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -186,16 +186,16 @@ export function StrategyPromo() {
                 data-testid="strategy-home-cta"
                 className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-5 py-3 text-sm font-bold text-white transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#1d4ed8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa] motion-reduce:transform-none motion-reduce:transition-none"
               >
-                Explore the 7-day plan
+                See this week&apos;s picks
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
               </Link>
               <div className="text-xs text-white/65">
                 <p>
                   <span className="font-semibold text-white">KES {WEEKLY_TARGET_PAYOUTS.toLocaleString()}</span>
-                  {' '}combined target payouts over seven days
+                  {' '}in target payouts across the 7 days
                 </p>
                 <p className="mt-1 text-[10px] text-white/55">
-                  Only if all daily targets hit; not guaranteed or net profit.
+                  You see the record and the price before you pay.
                 </p>
               </div>
             </div>
@@ -221,9 +221,9 @@ export function StrategyPromo() {
         <DialogContent
           data-testid="strategy-promo-popup"
           showCloseButton={false}
-          className="max-h-[min(90dvh,760px)] w-[calc(100%-1rem)] max-w-[min(34rem,calc(100%-1rem))] overflow-y-auto rounded-[1.4rem] border border-[#d9e2d0] bg-[#f5f7ef] p-0 text-[#10283a] shadow-[0_28px_90px_-30px_rgba(7,22,31,0.65)] duration-200 motion-reduce:animate-none motion-reduce:transition-none sm:w-[calc(100%-2rem)]"
+                        className="flex max-h-[min(92dvh,760px)] w-[calc(100%-1rem)] max-w-[min(34rem,calc(100%-1rem))] flex-col overflow-hidden rounded-[1.4rem] border border-[#d9e2d0] bg-[#f5f7ef] p-0 text-[#10283a] shadow-[0_28px_90px_-30px_rgba(7,22,31,0.65)] duration-200 motion-reduce:animate-none motion-reduce:transition-none sm:w-[calc(100%-2rem)]"
         >
-          <div className="relative overflow-hidden rounded-[inherit]">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-[#10283a]/[0.07]"
@@ -232,11 +232,11 @@ export function StrategyPromo() {
               aria-hidden="true"
               className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full border border-[#10283a]/[0.07]"
             />
-            <div className="relative p-4 sm:p-6">
+            <div className="relative min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#557b28]/20 bg-[#c7ef67]/35 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#345017]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#557b28]" aria-hidden="true" />
-                  A plan for the week ahead
+                  What you get each day
                 </div>
                 <button
                   type="button"
@@ -250,12 +250,20 @@ export function StrategyPromo() {
               </div>
 
               <DialogTitle className="max-w-lg text-balance text-[1.8rem] font-black leading-[1.04] tracking-[-0.05em] sm:text-[2.35rem]">
-                Football picks, with a
-                <span className="text-[#1d4ed8]"> seven-day rhythm.</span>
+                One pick a day.
+                <span className="text-[#1d4ed8]"> Two minutes to join.</span>
               </DialogTitle>
               <DialogDescription className="mt-3 max-w-xl text-sm leading-relaxed text-[#526675]">
-                Follow Betcheza&apos;s daily picks through a personal 7-day plan. Your plan begins on the day you subscribe.
+                Here is the full deal: you get one football pick each day for 7 days, with a short reason. Your plan starts on the day you join. You see the record and the price before you pay.
               </DialogDescription>
+
+              {/* Short screens see the key number before any scrolling. */}
+              <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-xl border border-[#dce4d6] bg-white/70 px-3 py-2 sm:hidden">
+                <span className="text-lg font-black tracking-[-0.04em] text-[#10283a]">
+                  KES {WEEKLY_TARGET_PAYOUTS.toLocaleString()}
+                </span>
+                <span className="text-[11px] text-[#6b7a82]">target payouts in 7 days</span>
+              </p>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_0.88fr] sm:items-stretch">
                 <StrategyPlanVisual />
@@ -264,41 +272,28 @@ export function StrategyPromo() {
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f7f7d]">
                       7-day target payouts
                     </p>
-                    <p className="mt-2 flex items-baseline gap-1.5 text-[#10283a]">
-                      <span className="text-3xl font-black tracking-[-0.05em]">KES {WEEKLY_TARGET_PAYOUTS.toLocaleString()}</span>
+                    <p className="mt-1.5 flex items-baseline gap-1.5 text-[#10283a]">
+                      <span className="text-[1.6rem] font-black tracking-[-0.05em] sm:text-3xl">KES {WEEKLY_TARGET_PAYOUTS.toLocaleString()}</span>
                     </p>
                     <p className="mt-1 text-xs text-[#6b7a82]">combined daily targets across seven days</p>
                     <p className="mt-2 text-[10px] leading-relaxed text-[#6b7a82]">
-                      Only if all daily targets hit; not guaranteed or net profit.
+                      These are targets, not a promise. Picks can lose.
                     </p>
                     <div className="my-4 h-px bg-[#e0e7da]" />
                     <ul className="space-y-2.5 text-xs leading-relaxed text-[#405563]">
                       <li className="flex gap-2">
                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#557b28]" aria-hidden="true" />
-                        Daily football picks, organized by plan day
+                        One pick a day, with a short reason
                       </li>
                       <li className="flex gap-2">
                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#557b28]" aria-hidden="true" />
-                        Start your week when you subscribe
+                        Day 1 starts when you subscribe
                       </li>
                       <li className="flex gap-2">
                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#557b28]" aria-hidden="true" />
-                        See the full details before deciding
+                        Record and price shown before you pay
                       </li>
                     </ul>
-                  </div>
-                  <div className="mt-5">
-                    <Link
-                      href="/strategy"
-                      data-testid="strategy-popup-cta"
-                      className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 py-3 text-sm font-bold text-white transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#1d4ed8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] motion-reduce:transform-none motion-reduce:transition-none"
-                    >
-                      View the strategy
-                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
-                    </Link>
-                    <p className="mt-2 text-center text-[10px] text-[#78858b]">
-                      Explore the plan and payment options
-                    </p>
                   </div>
                 </div>
               </div>
@@ -306,6 +301,21 @@ export function StrategyPromo() {
               <p className="mt-4 flex items-start gap-2 border-t border-[#dce4d6] pt-3 text-[11px] leading-relaxed text-[#65747a]">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#557b28]" aria-hidden="true" />
                 Betting involves risk and picks can lose. No outcome is guaranteed. Bet responsibly, and never wager money you cannot afford to lose.
+              </p>
+            </div>
+
+            {/* The action never scrolls away on a short phone screen. */}
+            <div className="shrink-0 border-t border-[#dce4d6] bg-[#f5f7ef] px-4 py-3 sm:px-6">
+              <Link
+                href="/strategy"
+                data-testid="strategy-popup-cta"
+                className="group inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-4 py-3 text-sm font-bold text-white transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#1d4ed8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                See picks and price
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+              </Link>
+              <p className="mt-1.5 text-center text-[10px] text-[#78858b]">
+                No payment yet. You see the plan first.
               </p>
             </div>
           </div>

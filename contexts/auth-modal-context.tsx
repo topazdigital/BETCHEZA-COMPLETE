@@ -3,11 +3,14 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
 
 type AuthModalView = 'login' | 'register' | 'forgot' | 'reset';
+type SignupRole = 'bettor' | 'tipster';
 
 interface AuthModalContextType {
   isOpen: boolean;
   view: AuthModalView;
-  open: (view?: AuthModalView) => void;
+  /** Role to preselect on the signup step, when a page knows the intent. */
+  signupRole: SignupRole | null;
+  open: (view?: AuthModalView, options?: { signupRole?: SignupRole }) => void;
   close: () => void;
   setView: (view: AuthModalView) => void;
 }
@@ -17,12 +20,19 @@ const AuthModalContext = createContext<AuthModalContextType | undefined>(undefin
 export function AuthModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<AuthModalView>('login');
+  const [signupRole, setSignupRole] = useState<SignupRole | null>(null);
 
-  const open = useCallback((next: AuthModalView = 'login') => {
+  const open = useCallback((next: AuthModalView = 'login', options?: { signupRole?: SignupRole }) => {
     setView(next);
+    // A tipster link always starts on the tipster step. Every other entry
+    // point starts clean, so an old choice never leaks into a new signup.
+    setSignupRole(options?.signupRole ?? null);
     setIsOpen(true);
   }, []);
-  const close = useCallback(() => setIsOpen(false), []);
+  const close = useCallback(() => {
+    setIsOpen(false);
+    setSignupRole(null);
+  }, []);
 
   // Open the modal automatically when the URL has ?auth=login|register|forgot|reset
   // or a bare ?reset_token=... (password-reset email link).
@@ -36,6 +46,9 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
 
     if (v === 'login' || v === 'register' || v === 'forgot' || v === 'reset') {
       setView(v);
+      if (v === 'register' && params.get('role') === 'tipster') {
+        setSignupRole('tipster');
+      }
       setIsOpen(true);
       // Keep reset_token in URL so the reset form can read it; strip auth param.
       params.delete('auth');
@@ -71,7 +84,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthModalContext.Provider value={{ isOpen, view, open, close, setView }}>
+    <AuthModalContext.Provider value={{ isOpen, view, signupRole, open, close, setView }}>
       {children}
     </AuthModalContext.Provider>
   );

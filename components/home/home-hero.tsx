@@ -10,6 +10,7 @@ import {
   Radio,
   Sparkles,
   TrendingUp,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { TeamLogo } from '@/components/ui/team-logo';
@@ -55,7 +56,7 @@ function SpotlightMatch({ match, isLive }: { match: Match; isLive: boolean }) {
     : [];
 
   return (
-    <div className="relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-slate-900/80 p-4 shadow-[0_28px_90px_-32px_rgba(37,99,235,0.6)] backdrop-blur-xl sm:p-5">
+    <div className="relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-slate-900/80 p-3.5 shadow-[0_28px_90px_-32px_rgba(37,99,235,0.6)] backdrop-blur-xl sm:p-5">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-200/70 to-transparent" />
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -80,7 +81,7 @@ function SpotlightMatch({ match, isLive }: { match: Match; isLive: boolean }) {
         </span>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[radial-gradient(ellipse_at_50%_0%,rgba(59,130,246,0.12),transparent_70%),rgba(255,255,255,0.025)] px-3 py-5 sm:px-5 sm:py-6">
+      <div className="mt-3 rounded-2xl border border-white/[0.08] bg-[radial-gradient(ellipse_at_50%_0%,rgba(59,130,246,0.12),transparent_70%),rgba(255,255,255,0.025)] px-3 py-4 sm:mt-5 sm:px-5 sm:py-6">
         <Link href={href} className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
           <div className="flex items-center justify-center gap-3 sm:gap-6">
             <div className="flex min-w-0 flex-1 flex-col items-center text-center">
@@ -146,8 +147,8 @@ function SpotlightMatch({ match, isLive }: { match: Match; isLive: boolean }) {
         )}
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <span className="text-[10px] text-slate-400">
+      <div className="mt-3 flex items-center justify-between gap-3 sm:mt-4">
+        <span className="hidden text-[10px] text-slate-400 sm:inline">
           {isLive ? 'Live match updates' : 'Odds shown as provided by listed bookmakers.'}
         </span>
         <Link href={href} className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-blue-200 transition hover:text-white">
@@ -206,9 +207,9 @@ export function HomeHero({
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 right-0 h-40 bg-[linear-gradient(0deg,rgba(16,185,129,0.08),transparent)]" />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-7 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-8 lg:px-8 lg:py-9 xl:gap-10 xl:px-10">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-5 px-4 py-4 sm:gap-7 sm:px-6 sm:py-6 lg:grid-cols-[1.02fr_.98fr] lg:gap-8 lg:px-8 lg:py-8 xl:gap-10 xl:px-10">
         <div className="relative z-10">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 sm:mb-4 sm:gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-100">
               <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
               Betcheza matchday radar
@@ -223,14 +224,14 @@ export function HomeHero({
             </span>
           </div>
 
-          <h1 id="home-hero-title" className="max-w-2xl text-balance text-[2.45rem] font-black leading-[0.98] tracking-[-0.055em] sm:text-5xl xl:text-[4rem]">
-            Every matchday.
-            <span className="mt-1 block bg-gradient-to-r from-cyan-200 via-blue-300 to-emerald-200 bg-clip-text text-transparent">
-              Every signal.
+          <h1 id="home-hero-title" className="max-w-2xl text-balance text-[2rem] font-black leading-[1] tracking-[-0.045em] sm:text-[2.75rem] lg:text-[3.1rem] xl:text-[3.6rem]">
+            Follow the picks.
+            <span className="mt-1 block bg-gradient-to-r from-cyan-200 via-blue-300 to-lime-200 bg-clip-text text-transparent">
+              Or post your own.
             </span>
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            Live scores, upcoming fixtures, real odds and tipster picks — all in one clear view across 35+ sports.
+          <p className="mt-2.5 max-w-xl text-[13px] leading-snug text-slate-300 sm:mt-3 sm:text-sm">
+            Live scores, real odds and tipster picks across 35+ sports. Join free as a follower, or sign up as a tipster.
           </p>
 
           {isAuthenticated && welcomeName && (
@@ -239,7 +240,7 @@ export function HomeHero({
             </p>
           )}
 
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             {isAuthenticated ? (
               <>
                 <Link href="/feed" className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 px-5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:-translate-y-0.5 hover:shadow-blue-500/35">
@@ -253,18 +254,31 @@ export function HomeHero({
             ) : (
               <>
                 <button type="button" onClick={onRegister} className="group inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 px-5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:-translate-y-0.5 hover:shadow-blue-500/35">
-                  Get started free
+                  Join free
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
-                <Link href="/matches" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 text-sm font-semibold text-white transition hover:bg-white/10">
-                  <Radio className="h-4 w-4 text-emerald-300" />
-                  Browse matches
+                <Link href="/become-tipster" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-lime-200/25 bg-lime-200/[0.08] px-4 text-sm font-semibold text-lime-50 transition hover:bg-lime-200/15">
+                  <Trophy className="h-4 w-4 text-lime-200" />
+                  Sign up as a tipster
                 </Link>
               </>
             )}
           </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-1.5 border-t border-white/10 pt-4">
+          {!isAuthenticated && (
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-cyan-200" aria-hidden="true" />
+                Follower: 1 minute
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Trophy className="h-3.5 w-3.5 text-lime-200" aria-hidden="true" />
+                Tipster: 2 minutes + a short review
+              </span>
+            </p>
+          )}
+
+          <div className="mt-4 hidden grid-cols-3 gap-1.5 border-t border-white/10 pt-3 sm:grid">
             <Link href="/matches?status=live" className="group flex items-center gap-2 rounded-lg px-1 py-1 transition hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-300/10 text-emerald-200"><Radio className="h-4 w-4" /></span>
               <span><b className="block text-sm tabular-nums">{stats.isLoading ? '–' : liveCount}</b><small className="text-[10px] text-slate-400">Live now</small></span>
@@ -279,7 +293,7 @@ export function HomeHero({
             </Link>
           </div>
 
-          <div className="mt-4 w-fit">
+          <div className="mt-3 hidden w-fit sm:block">
             <WhatsAppCommunityCta compact />
           </div>
         </div>
@@ -290,7 +304,7 @@ export function HomeHero({
             <div className="relative">
               <SpotlightMatch match={spotlight} isLive={isLive} />
               {nextMatches.length > 0 && (
-                <div className="relative mt-3 overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-3 backdrop-blur sm:px-4">
+                <div className="relative mt-3 hidden overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-3 backdrop-blur sm:block sm:px-4">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Up next</span>
                     <span className="text-[10px] text-slate-500">{nextMatches.length} fixture{nextMatches.length === 1 ? '' : 's'}</span>
@@ -302,7 +316,7 @@ export function HomeHero({
               )}
             </div>
           ) : (
-            <div className="relative flex min-h-64 flex-col items-center justify-center rounded-[1.6rem] border border-white/10 bg-slate-900/80 p-7 text-center shadow-2xl backdrop-blur-xl">
+            <div className="relative hidden min-h-64 flex-col items-center justify-center rounded-[1.6rem] border border-white/10 bg-slate-900/80 p-7 text-center shadow-2xl backdrop-blur-xl sm:flex">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-300/10 text-cyan-200">
                 {isLoading ? <Sparkles className="h-5 w-5 animate-pulse" /> : <Clock3 className="h-5 w-5" />}
               </span>

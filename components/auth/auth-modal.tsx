@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, EyeOff, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Eye, EyeOff, Loader2, Trophy, Users, XCircle } from 'lucide-react';
 import { CaptchaChallenge, type CaptchaChallengeHandle } from '@/components/auth/captcha-challenge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -188,7 +188,7 @@ const TITLES: Record<string, { title: string; desc: string }> = {
   },
   register: {
     title: 'Create your account',
-    desc: 'Join the Betcheza community in under a minute.',
+    desc: 'Pick a role, then add your details. It takes about a minute.',
   },
   forgot: {
     title: 'Reset your password',
@@ -217,7 +217,7 @@ export function AuthModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className="max-w-sm w-[calc(100vw-1.5rem)] p-0 overflow-y-auto max-h-[90dvh]">
+      <DialogContent className={view === 'register' ? 'max-w-md w-[calc(100vw-1.5rem)] p-0 overflow-y-auto max-h-[90dvh]' : 'max-w-sm w-[calc(100vw-1.5rem)] p-0 overflow-y-auto max-h-[90dvh]'}>
         <div className="bg-gradient-to-br from-primary/10 via-background to-background px-4 pt-4 pb-1.5">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
@@ -336,6 +336,11 @@ function SocialButtons({ mode }: { mode: 'login' | 'register' }) {
           <span className="bg-background px-2 text-muted-foreground">or use email</span>
         </div>
       </div>
+      {mode === 'register' && (
+        <p className="text-center text-[10px] leading-snug text-muted-foreground">
+          Social sign-up starts a follower account. You can apply as a tipster later.
+        </p>
+      )}
     </div>
   );
 }
@@ -711,11 +716,15 @@ function VerifyEmailPanel({
   email,
   displayName,
   initialEmailStatus,
+  tipsterPending,
+  tipsterFailed,
   onDone,
 }: {
   email: string;
   displayName: string;
   initialEmailStatus?: 'sent' | 'skipped' | 'failed';
+  tipsterPending?: boolean;
+  tipsterFailed?: boolean;
   onDone: () => void;
 }) {
   const { verifyEmail, resendVerification } = useAuth();
@@ -772,6 +781,24 @@ function VerifyEmailPanel({
           {info || `Check ${email} for a 6-digit verification code, or click the verify link inside.`}
         </p>
       </div>
+
+      {tipsterPending && (
+        <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5 text-[11px] leading-snug">
+          <Trophy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            <span className="font-bold text-foreground">Tipster profile sent.</span>{' '}
+            <span className="text-muted-foreground">An admin reviews it in 24–48 hours. You get an email when it is approved.</span>
+          </span>
+        </div>
+      )}
+
+      {tipsterFailed && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-[11px] leading-snug text-destructive">
+          Your account is ready, but we could not save the tipster profile. Open{' '}
+          <a href="/become-tipster" className="font-bold underline">Become a tipster</a>{' '}
+          and send it once more.
+        </div>
+      )}
 
       {error && (
         <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
@@ -909,15 +936,96 @@ function detectCountryCode(): string {
   return 'KE';
 }
 
+type AccountType = 'bettor' | 'tipster';
+
+function AccountTypeStep({ onSelect }: { onSelect: (type: AccountType) => void }) {
+  const roles: Array<{
+    type: AccountType;
+    icon: typeof Users;
+    title: string;
+    body: string;
+    points: string[];
+    cta: string;
+  }> = [
+    {
+      type: 'bettor',
+      icon: Users,
+      title: 'I want to follow tips',
+      body: 'A normal account for people who read and follow picks.',
+      points: ['Daily picks and live odds', 'Follow tipsters and teams', 'Track your results'],
+      cta: 'Join as a follower',
+    },
+    {
+      type: 'tipster',
+      icon: Trophy,
+      title: 'I want to post tips',
+      body: 'A tipster account lets you share picks and build a public record.',
+      points: ['Your own tipster profile', 'Post picks and get followers', 'One extra step: a short review'],
+      cta: 'Join as a tipster',
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+        Step 1 of 2 · Choose your role
+      </p>
+      {roles.map((role) => {
+        const Icon = role.icon;
+        return (
+          <button
+            key={role.type}
+            type="button"
+            onClick={() => onSelect(role.type)}
+            className="group block w-full rounded-2xl border border-border bg-card p-3 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none"
+          >
+            <span className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-foreground">{role.title}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{role.body}</span>
+                <span className="mt-2 block space-y-0.5">
+                  {role.points.map((point) => (
+                    <span key={point} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <CheckCircle2 className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                      {point}
+                    </span>
+                  ))}
+                </span>
+                <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+                  {role.cta}
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
+                </span>
+              </span>
+            </span>
+          </button>
+        );
+      })}
+      <p className="text-[10px] leading-snug text-muted-foreground">
+        Tipster accounts start as normal accounts. An admin checks your profile first. You can keep using the site while you wait.
+      </p>
+    </div>
+  );
+}
+
 function RegisterPanel() {
   const { register } = useAuth();
-  const { close } = useAuthModal();
+  const { close, signupRole } = useAuthModal();
   // After a successful sign-up we drop the user into the in-modal verify
   // panel rather than closing — they still need to confirm their email.
+  // /become-tipster can preselect the tipster step.
+  const [accountType, setAccountType] = useState<AccountType | null>(signupRole);
+  const [tipsterSpecialties, setTipsterSpecialties] = useState('');
+  const [tipsterPitch, setTipsterPitch] = useState('');
+  const [tipsterExperience, setTipsterExperience] = useState('');
   const [postRegister, setPostRegister] = useState<{
     email: string;
     displayName: string;
     emailStatus?: 'sent' | 'skipped' | 'failed';
+    tipster?: boolean;
+    tipsterFailed?: boolean;
   } | null>(null);
   const [formData, setFormData] = useState({
     email: '',
@@ -1029,6 +1137,16 @@ function RegisterPanel() {
       setError('That username is taken. Pick a different one.');
       return;
     }
+    if (accountType === 'tipster') {
+      if (tipsterSpecialties.trim().length < 3) {
+        setError('Tipster step: list at least one league or market you focus on.');
+        return;
+      }
+      if (tipsterPitch.trim().length < 40) {
+        setError('Tipster step: your pitch needs at least 40 characters. Say why people should follow you.');
+        return;
+      }
+    }
 
     const captcha = captchaRef.current?.getResult();
     if (!captcha) {
@@ -1046,6 +1164,12 @@ function RegisterPanel() {
       countryCode: formData.countryCode,
       captchaToken: captcha.token,
       captchaId: captcha.id,
+      accountType: accountType || 'bettor',
+      tipster: accountType === 'tipster' ? {
+        specialties: tipsterSpecialties.trim(),
+        pitch: tipsterPitch.trim(),
+        experience: tipsterExperience.trim(),
+      } : undefined,
     });
     setIsLoading(false);
 
@@ -1057,6 +1181,8 @@ function RegisterPanel() {
           email: formData.email,
           displayName: formData.displayName,
           emailStatus: result.emailStatus,
+          tipster: accountType === 'tipster' && result.tipsterApplicationSaved !== false,
+          tipsterFailed: accountType === 'tipster' && result.tipsterApplicationSaved === false,
         });
       } else {
         close();
@@ -1074,13 +1200,42 @@ function RegisterPanel() {
         email={postRegister.email}
         displayName={postRegister.displayName}
         initialEmailStatus={postRegister.emailStatus}
+        tipsterPending={postRegister.tipster}
+        tipsterFailed={postRegister.tipsterFailed}
         onDone={close}
       />
     );
   }
 
+  if (!accountType) {
+    return <AccountTypeStep onSelect={setAccountType} />;
+  }
+
   return (
     <>
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-2.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            {accountType === 'tipster' ? <Trophy className="h-3.5 w-3.5" aria-hidden="true" /> : <Users className="h-3.5 w-3.5" aria-hidden="true" />}
+          </span>
+          <span className="min-w-0 text-[11px] leading-tight">
+            <span className="block font-bold text-foreground">
+              {accountType === 'tipster' ? 'Tipster account' : 'Follower account'}
+            </span>
+            <span className="block text-muted-foreground">Step 2 of 2 · Your details</span>
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => { setAccountType(null); setError(''); }}
+          disabled={isLoading}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-50"
+        >
+          <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+          Change
+        </button>
+      </div>
+
       <SocialButtons mode="register" />
       <form onSubmit={handleSubmit} className="space-y-2.5">
         {error && (
@@ -1265,6 +1420,68 @@ function RegisterPanel() {
           </div>
         </div>
 
+        {accountType === 'tipster' && (
+          <div className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
+            <div className="flex items-start gap-2">
+              <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="text-[11px] leading-snug">
+                <p className="font-bold text-foreground">Tipster profile</p>
+                <p className="text-muted-foreground">
+                  These fields go to an admin. Most reviews take 24–48 hours. You can use the site while you wait.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="modal-tip-specialties" className="text-xs">
+                Leagues or markets you focus on <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="modal-tip-specialties"
+                placeholder="e.g. EPL, La Liga, over 2.5 goals"
+                value={tipsterSpecialties}
+                onChange={(e) => setTipsterSpecialties(e.target.value)}
+                required
+                maxLength={120}
+                disabled={isLoading}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="modal-tip-pitch" className="text-xs">
+                Why should people follow you? <span className="text-destructive">*</span>
+              </Label>
+              <textarea
+                id="modal-tip-pitch"
+                placeholder="e.g. I have posted 300+ picks on Telegram with a 61% win rate. I track line-ups and set-piece markets."
+                value={tipsterPitch}
+                onChange={(e) => setTipsterPitch(e.target.value)}
+                required
+                rows={3}
+                maxLength={800}
+                disabled={isLoading}
+                className="w-full resize-none rounded-md border border-input bg-background px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
+              />
+              <p className="text-[10px] text-muted-foreground">{tipsterPitch.trim().length}/40 minimum</p>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="modal-tip-experience" className="text-xs">Track record or proof links (optional)</Label>
+              <textarea
+                id="modal-tip-experience"
+                placeholder="Screenshot links, Telegram channel, spreadsheet, past ROI."
+                value={tipsterExperience}
+                onChange={(e) => setTipsterExperience(e.target.value)}
+                rows={2}
+                maxLength={500}
+                disabled={isLoading}
+                className="w-full resize-none rounded-md border border-input bg-background px-2 py-1.5 text-xs outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
+              />
+            </div>
+          </div>
+        )}
+
         <CaptchaChallenge ref={captchaRef} visible />
 
         <Button type="submit" size="sm" className="w-full h-8 text-xs" disabled={isLoading}>
@@ -1273,6 +1490,8 @@ function RegisterPanel() {
               <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
               Creating account...
             </>
+          ) : accountType === 'tipster' ? (
+            'Create account and send to review'
           ) : (
             'Create account'
           )}

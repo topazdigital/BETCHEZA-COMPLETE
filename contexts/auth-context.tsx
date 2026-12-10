@@ -23,7 +23,7 @@ interface AuthContextType {
     email: string,
     password: string,
     captcha?: { token: string; id?: string },
-    options?: { rememberMe?: boolean },
+    options?: { rememberMe?: boolean; loginType?: 'email' | 'phone' | 'username' },
   ) => Promise<{
     success: boolean;
     error?: string;
@@ -36,7 +36,7 @@ interface AuthContextType {
   }>;
   completeTwoFactor: (challengeId: string, code: string) => Promise<{ success: boolean; error?: string }>;
   resendTwoFactor: (email: string) => Promise<{ success: boolean; error?: string; challengeId?: string; deliveredTo?: string; channel?: string }>;
-  register: (data: RegisterData) => Promise<{ success: boolean; error?: string; verifyRequired?: boolean; emailStatus?: 'sent' | 'skipped' | 'failed' }>;
+  register: (data: RegisterData) => Promise<{ success: boolean; error?: string; verifyRequired?: boolean; emailStatus?: 'sent' | 'skipped' | 'failed'; tipsterApplicationSaved?: boolean }>;
   verifyEmail: (code: string) => Promise<{ success: boolean; error?: string }>;
   resendVerification: () => Promise<{ success: boolean; error?: string; emailStatus?: 'sent' | 'skipped' | 'failed' }>;
   loginWithGoogleOneTap: (credential: string) => Promise<{ success: boolean; error?: string }>;
@@ -54,6 +54,13 @@ interface RegisterData {
   countryCode?: string;
   captchaToken?: string;
   captchaId?: string;
+  /** Role picked on the first signup step. Tipster applications go to review. */
+  accountType?: 'bettor' | 'tipster';
+  tipster?: {
+    specialties: string;
+    pitch: string;
+    experience?: string;
+  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -214,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           success: true,
           verifyRequired: !!data.verifyRequired,
           emailStatus: data.emailStatus,
+          tipsterApplicationSaved: data.tipsterApplicationSaved,
         };
       }
 

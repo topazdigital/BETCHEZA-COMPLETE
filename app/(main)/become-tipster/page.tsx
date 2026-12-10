@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useAuthModal } from '@/contexts/auth-modal-context';
 
 interface ApplicationRow {
   id: string;
@@ -27,6 +28,7 @@ interface ApplicationRow {
 interface MeResp { applications: ApplicationRow[]; currentRole: string }
 
 export default function BecomeTipsterPage() {
+  const { open: openAuth } = useAuthModal();
   const [me, setMe] = useState<MeResp | null>(null);
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(true);
@@ -96,39 +98,50 @@ export default function BecomeTipsterPage() {
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-6 md:py-10">
-      <div className="mb-6 flex items-start gap-3">
-        <div className="rounded-xl bg-primary/15 p-3">
-          <Trophy className="h-6 w-6 text-primary" />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="rounded-xl bg-primary/15 p-3">
+            <Trophy className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black tracking-tight md:text-3xl">Become a tipster</h1>
+            <p className="text-sm text-muted-foreground">
+              Share your picks with the Betcheza community. Build a record, earn followers, and unlock pro features.
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-black tracking-tight md:text-3xl">Become a tipster</h1>
-          <p className="text-sm text-muted-foreground">
-            Share your picks with the Betcheza community. Build a record, earn followers, and unlock pro features.
-          </p>
-        </div>
+        {!signedIn && !loading && (
+          <Button
+            className="shrink-0"
+            onClick={() => openAuth('register', { signupRole: 'tipster' })}
+          >
+            <Trophy className="mr-2 h-4 w-4" />
+            Create tipster account
+          </Button>
+        )}
       </div>
 
       {/* Perks */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardContent className="p-4 text-sm">
-            <Trophy className="mb-2 h-5 w-5 text-primary" />
+      <div className="mb-6 grid gap-2.5 sm:grid-cols-3">
+        <Card className="gap-0 py-0">
+          <CardContent className="p-3.5 text-sm">
+            <Trophy className="mb-1.5 h-5 w-5 text-primary" />
             <div className="font-semibold">Public profile</div>
-            <p className="text-muted-foreground">Get your own tipster page with stats, ROI charts and follower count.</p>
+            <p className="text-xs text-muted-foreground">Get your own tipster page with stats, ROI charts and follower count.</p>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4 text-sm">
-            <BadgeCheck className="mb-2 h-5 w-5 text-primary" />
+        <Card className="gap-0 py-0">
+          <CardContent className="p-3.5 text-sm">
+            <BadgeCheck className="mb-1.5 h-5 w-5 text-primary" />
             <div className="font-semibold">Verified badge</div>
-            <p className="text-muted-foreground">Apply for the verified checkmark — visible across the leaderboard, feed and cards.</p>
+            <p className="text-xs text-muted-foreground">Apply for the verified checkmark — visible across the leaderboard, feed and cards.</p>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4 text-sm">
-            <ShieldCheck className="mb-2 h-5 w-5 text-primary" />
+        <Card className="gap-0 py-0">
+          <CardContent className="p-3.5 text-sm">
+            <ShieldCheck className="mb-1.5 h-5 w-5 text-primary" />
             <div className="font-semibold">Earn from pro tips</div>
-            <p className="text-muted-foreground">Approved tipsters can charge a monthly subscription for premium picks.</p>
+            <p className="text-xs text-muted-foreground">Approved tipsters can charge a monthly subscription for premium picks.</p>
           </CardContent>
         </Card>
       </div>
@@ -140,7 +153,13 @@ export default function BecomeTipsterPage() {
             You need to sign in before applying.{' '}
             <Link className="font-semibold text-primary hover:underline" href="/login">Sign in</Link>
             {' '}or{' '}
-            <Link className="font-semibold text-primary hover:underline" href="/register">create a free account</Link>.
+            <button
+              type="button"
+              onClick={() => openAuth('register', { signupRole: 'tipster' })}
+              className="font-semibold text-primary hover:underline"
+            >
+              create a tipster account
+            </button>.
           </CardContent>
         </Card>
       )}
