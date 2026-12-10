@@ -58,7 +58,7 @@ export default function AdminCommentsClient() {
         <p className="text-xs text-muted-foreground">Real comments from the community feed</p>
       </div>
 
-      <div className="grid gap-2 grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">Total</div><div className="text-base font-bold tabular-nums">{stats.total}</div></CardContent></Card>
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">Today</div><div className="text-base font-bold tabular-nums">{stats.today}</div></CardContent></Card>
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">7 days</div><div className="text-base font-bold tabular-nums">{stats.week}</div></CardContent></Card>

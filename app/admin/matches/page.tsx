@@ -378,7 +378,7 @@ export default function AdminMatchesPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="space-y-1"><Label className="text-xs">Home odds</Label><Input type="number" step="0.01" placeholder="2.10" value={newMatch.homeOdds} onChange={(e) => setNewMatch({ ...newMatch, homeOdds: e.target.value })} className="h-9 text-xs" /></div>
               <div className="space-y-1"><Label className="text-xs">Draw odds</Label><Input type="number" step="0.01" placeholder="3.40" value={newMatch.drawOdds} onChange={(e) => setNewMatch({ ...newMatch, drawOdds: e.target.value })} className="h-9 text-xs" /></div>
               <div className="space-y-1"><Label className="text-xs">Away odds</Label><Input type="number" step="0.01" placeholder="3.10" value={newMatch.awayOdds} onChange={(e) => setNewMatch({ ...newMatch, awayOdds: e.target.value })} className="h-9 text-xs" /></div>

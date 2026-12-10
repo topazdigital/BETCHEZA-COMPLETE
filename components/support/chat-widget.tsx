@@ -191,7 +191,7 @@ export function SupportChatWidget() {
           if (!open && !session) startSession()
         }}
         className={cn(
-          "fixed z-50 flex items-center gap-2 h-10 pl-3 pr-4 rounded-full shadow-lg transition-all",
+          "chat-fab fixed z-50 flex items-center gap-2 h-10 pl-3 pr-4 rounded-full shadow-lg transition-all",
           "bg-emerald-600 hover:bg-emerald-700 text-white",
           btnBottom,
           open && "opacity-0 pointer-events-none",

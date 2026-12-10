@@ -49,10 +49,10 @@ export function BetchezaBackBanner() {
           <Sparkles className="h-3 w-3" />
           <span>{label}</span>
         </div>
-        <p className="mt-0.5 text-sm font-bold leading-tight text-foreground">
+        <p className="mt-0.5 text-xs font-bold leading-tight text-foreground sm:text-sm">
           {headline}
         </p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">
+        <p className="mt-0.5 hidden text-[11px] leading-snug text-muted-foreground sm:block">
           {subtext}
         </p>
         {hasLink && (
@@ -69,7 +69,7 @@ export function BetchezaBackBanner() {
       className="relative z-20 w-full px-3 py-2 shadow-lg"
       style={{ background: 'var(--card)', borderBottom: '1px solid var(--border)' }}
     >
-      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-xl border border-primary/40 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-3">
+      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-xl border border-primary/40 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-2 sm:p-3">
         <button
           type="button"
           onClick={dismiss}

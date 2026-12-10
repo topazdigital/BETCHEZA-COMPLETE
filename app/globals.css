@@ -187,6 +187,11 @@
     @apply bg-background text-foreground;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    /* A stray wide element must not let the whole page slide sideways. */
+    overflow-x: clip;
+  }
+  img, video, canvas {
+    max-width: 100%;
   }
   /* Long words and URLs must not push the layout sideways on phones. */
   h1, h2, h3, p, li {
@@ -255,6 +260,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* The cookie banner owns the bottom of a phone screen while it is open. */
+@media (max-width: 767px) {
+  html.cookie-open .chat-fab {
+    display: none;
   }
 }
 

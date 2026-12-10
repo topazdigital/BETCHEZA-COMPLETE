@@ -170,26 +170,26 @@ export default function TipstersPage() {
           </div>
 
           {/* Stats */}
-          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-lg border border-border bg-card p-2 text-center">
-              <Users className="mx-auto h-3.5 w-3.5 text-primary" />
-              <div className="mt-0.5 text-xl font-bold">{stats.totalTipsters}</div>
-              <div className="text-[11px] uppercase text-muted-foreground">Active tipsters</div>
+          <div className="mb-3 grid grid-cols-4 gap-1.5 sm:gap-2">
+            <div className="rounded-lg border border-border bg-card p-1.5 text-center sm:p-2">
+              <Users className="mx-auto h-3 w-3 text-primary sm:h-3.5 sm:w-3.5" />
+              <div className="mt-0.5 text-base font-bold sm:text-xl">{stats.totalTipsters}</div>
+              <div className="text-[9px] uppercase leading-tight text-muted-foreground sm:text-[11px]">Active tipsters</div>
             </div>
-            <div className="rounded-lg border border-border bg-card p-2 text-center">
-              <Trophy className="mx-auto h-3.5 w-3.5 text-warning" />
-              <div className="mt-0.5 text-xl font-bold">{stats.proTipsters}</div>
-              <div className="text-[11px] uppercase text-muted-foreground">Pro tipsters</div>
+            <div className="rounded-lg border border-border bg-card p-1.5 text-center sm:p-2">
+              <Trophy className="mx-auto h-3 w-3 text-warning sm:h-3.5 sm:w-3.5" />
+              <div className="mt-0.5 text-base font-bold sm:text-xl">{stats.proTipsters}</div>
+              <div className="text-[9px] uppercase leading-tight text-muted-foreground sm:text-[11px]">Pro tipsters</div>
             </div>
-            <div className="rounded-lg border border-border bg-card p-2 text-center">
-              <TrendingUp className="mx-auto h-3.5 w-3.5 text-success" />
-              <div className="mt-0.5 text-xl font-bold">{stats.avgWinRate}%</div>
-              <div className="text-[11px] uppercase text-muted-foreground">Avg win rate</div>
+            <div className="rounded-lg border border-border bg-card p-1.5 text-center sm:p-2">
+              <TrendingUp className="mx-auto h-3 w-3 text-success sm:h-3.5 sm:w-3.5" />
+              <div className="mt-0.5 text-base font-bold sm:text-xl">{stats.avgWinRate}%</div>
+              <div className="text-[9px] uppercase leading-tight text-muted-foreground sm:text-[11px]">Avg win rate</div>
             </div>
-            <div className="rounded-lg border border-border bg-card p-2 text-center">
-              <Flame className="mx-auto h-3.5 w-3.5 text-live" />
-              <div className="mt-0.5 text-xl font-bold">{stats.totalTips.toLocaleString()}</div>
-              <div className="text-[11px] uppercase text-muted-foreground">Total tips</div>
+            <div className="rounded-lg border border-border bg-card p-1.5 text-center sm:p-2">
+              <Flame className="mx-auto h-3 w-3 text-live sm:h-3.5 sm:w-3.5" />
+              <div className="mt-0.5 text-base font-bold sm:text-xl">{stats.totalTips.toLocaleString()}</div>
+              <div className="text-[9px] uppercase leading-tight text-muted-foreground sm:text-[11px]">Total tips</div>
             </div>
           </div>
 

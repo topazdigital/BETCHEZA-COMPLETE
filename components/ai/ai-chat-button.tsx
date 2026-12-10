@@ -261,7 +261,7 @@ export function AIChatButton() {
         onClick={toggle}
         aria-label={open ? "Close AI chat" : "Open AI chat"}
         className={cn(
-          "fixed z-40 right-4 md:right-6 transition-all duration-300",
+          "chat-fab fixed z-40 right-4 md:right-6 transition-all duration-300",
           "bottom-20 md:bottom-6",
           "h-12 pl-3 pr-4 rounded-full shadow-2xl",
           "bg-gradient-to-br from-violet-500 via-fuchsia-500 to-rose-500",

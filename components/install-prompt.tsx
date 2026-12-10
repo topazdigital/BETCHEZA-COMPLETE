@@ -153,19 +153,19 @@ export function InstallPrompt() {
           <div
             onClick={!isIOS ? install : undefined}
             className={cn(
-              "rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-background to-background backdrop-blur-xl shadow-2xl p-4",
+              "rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-background to-background p-3 shadow-2xl backdrop-blur-xl sm:p-4",
               !isIOS && "cursor-pointer active:scale-[0.98] transition-transform"
             )}
           >
-            <div className="flex gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg overflow-hidden">
-                <img src="/favicon.png" alt="Betcheza" className="h-8 w-8 object-contain" />
+            <div className="flex gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg sm:h-10 sm:w-10">
+                <img src="/favicon.png" alt="Betcheza" className="h-6 w-6 object-contain sm:h-8 sm:w-8" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-bold text-foreground">Get the Betcheza App</h4>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <h4 className="text-xs font-bold text-foreground sm:text-sm">Get the Betcheza App</h4>
+                    <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
                       {isIOS
                         ? "Add to your home screen for live tips, instant alerts and offline access."
                         : "Live tips, instant alerts and offline access — free."}
@@ -198,7 +198,7 @@ export function InstallPrompt() {
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-2 flex gap-2 sm:mt-3">
                     <Button
                       size="sm"
                       className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 h-8 px-3 text-xs"

@@ -136,7 +136,7 @@ export default function StrategySubscribersPage() {
       </div>
 
       {/* Stats */}
-      <div className="mb-3 grid grid-cols-3 gap-2">
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <StatCard
           label="Pending Payments"
           value={pending.length}

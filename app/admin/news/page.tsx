@@ -40,7 +40,7 @@ export default function AdminNewsPage() {
         <p className="text-xs text-muted-foreground">Live editorial articles surfaced from ESPN sports news</p>
       </div>
 
-      <div className="grid gap-2 grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">Articles</div><div className="text-base font-bold tabular-nums">{articles.length}</div></CardContent></Card>
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">Today</div><div className="text-base font-bold tabular-nums">{articles.filter(a => Date.now() - new Date(a.published).getTime() < 86_400_000).length}</div></CardContent></Card>
         <Card><CardContent className="p-2.5"><div className="text-[10px] uppercase text-muted-foreground">Sources</div><div className="text-base font-bold tabular-nums">{new Set(articles.map(a => a.source)).size}</div></CardContent></Card>

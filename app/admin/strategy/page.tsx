@@ -71,7 +71,7 @@ function ManualPickEditor({
             onChange={e => updatePick(i, 'league', e.target.value)}
             className="w-full rounded border border-border bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/40"
           />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <select
               value={pick.market || '1X2'}
               onChange={e => updatePick(i, 'market', e.target.value)}

@@ -204,7 +204,7 @@ export default function AdminAutoTipsPage() {
       </div>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
         {[
           { label: 'Total', value: stats.total, color: 'text-foreground' },
           { label: 'Won', value: stats.won, color: 'text-emerald-600' },

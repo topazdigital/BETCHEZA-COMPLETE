@@ -70,7 +70,7 @@ export default function MediaKitPage() {
       </div>
 
       {/* ── A4 PAGE ───────────────────────────────────────────── */}
-      <div className="page mx-auto my-8 w-[794px] min-h-[1123px] bg-white shadow-xl rounded-lg overflow-hidden" style={{ fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+      <div className="page mx-auto my-4 w-[794px] max-w-full min-h-[1123px] overflow-hidden rounded-lg bg-white shadow-xl sm:my-8" style={{ fontFamily: "'Segoe UI', Arial, sans-serif" }}>
 
         {/* Header */}
         <div style={{ background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)', padding: '40px 48px 32px' }}>

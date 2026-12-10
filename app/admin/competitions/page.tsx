@@ -951,7 +951,7 @@ export default function AdminCompetitionsPage() {
                         {/* Row 2b: Prize breakdown — 1st / 2nd / 3rd */}
                         <div className="space-y-1">
                           <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">Prize Breakdown (top 3 winners)</Label>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                             <div>
                               <Label className="text-[9px] font-semibold text-yellow-500">🥇 1st Place ({editForm.currency})</Label>
                               <Input type="number" min="0" value={editForm.prize1} onChange={e => setEditForm(f => ({ ...f, prize1: e.target.value }))} className="h-8 text-xs mt-0.5" placeholder="e.g. 20000" />
