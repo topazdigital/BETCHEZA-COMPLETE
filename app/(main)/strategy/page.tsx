@@ -284,15 +284,15 @@ function DayCard({
         <div className="flex shrink-0 items-center gap-3">
           <div className="hidden items-center gap-3 text-right text-[11px] sm:flex">
             <span className="text-white/70">
-              Stake: <span className="font-mono font-bold text-white">{formatKES(planItem.stake)}</span>
+              Stake: <span className="font-mono font-bold text-white">{fmt(planItem.stake)}</span>
             </span>
             {planItem.save > 0 && (
               <span className="text-white/70">
-                Save: <span className="font-mono font-bold text-sky-300">{formatKES(planItem.save)}</span>
+                Save: <span className="font-mono font-bold text-sky-300">{fmt(planItem.save)}</span>
               </span>
             )}
             <span className="text-white/70">
-              Target Win: <span className="font-mono font-bold text-emerald-300">{formatKES(planItem.targetWin)}</span>
+              Target Win: <span className="font-mono font-bold text-emerald-300">{fmt(planItem.targetWin)}</span>
             </span>
           </div>
           {open ? <ChevronUp className="h-4 w-4 text-white/70" /> : <ChevronDown className="h-4 w-4 text-white/70" />}
@@ -1899,47 +1899,120 @@ export default function StrategyPage() {
         </div>
       </div>
 
-      {/* ── 3-Column Layout ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,280px)_1fr_minmax(220px,280px)] gap-5 items-start">
+      {/* ── Main layout: day plan + weekly rail ── */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
 
-        {/* ═══════════════════════════════════════════════
-            LEFT SIDEBAR — Plan overview + subscription
-            ═══════════════════════════════════════════════ */}
-        <aside className="lg:sticky lg:top-4 space-y-3">
-
-          {/* Active subscription badge */}
-          {hasAccess && expiresDate && (
-            <div className="flex flex-col gap-1 rounded-xl border border-green-500/30 bg-green-500/8 px-3 py-2.5">
-              <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span className="font-semibold">Active subscription</span>
-              </div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground pl-6">
-                <span>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''} remaining</span>
-                <span>Renews {expiresDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-              </div>
+          {/* Subscription strip */}
+          {(!hasAccess || (hasAccess && expiresDate)) && (
+            <div className="mb-3 space-y-2">
+              {hasAccess && expiresDate && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-emerald-700">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldCheck className="h-4 w-4 shrink-0" /> Active subscription · {daysRemaining} day{daysRemaining !== 1 ? 's' : ''} remaining
+                  </span>
+                  <span className="text-[11px]">Renews {expiresDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                </div>
+              )}
+              {!hasAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c7d9f8] bg-[#eaf1fe] px-3 py-2.5">
+                  <p className="flex min-w-0 items-center gap-2 text-[12px] text-[#0b1e46]">
+                    <Info className="h-4 w-4 shrink-0 text-[#1d4ed8]" />
+                    <span>Pay {fmt(5000)} and your <strong>personal 7-day plan starts immediately</strong>. Yesterday&apos;s picks are always free.</span>
+                  </p>
+                  <button
+                    onClick={() => setShowSubscribeModal(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1d4ed8] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-[#1e40af]"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Subscribe — {fmt(5000)}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          {/* How it works — non-subscribers */}
-          {!hasAccess && (
-            <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-3 text-xs text-blue-700 dark:text-blue-300 space-y-1">
-              <p className="font-semibold flex items-center gap-1.5"><Info className="h-3.5 w-3.5 shrink-0" /> How it works</p>
-              <p>Pay {fmt(5000)} and your <strong>personal 7-day plan starts immediately</strong>. Yesterday&apos;s picks are always free.</p>
+
+          {!data ? (
+            <div className="space-y-2">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="h-4 w-36 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-28 animate-pulse rounded bg-muted/70" />
+              </div>
+              {WEEK_PLAN.map((plan) => (
+                <div key={plan.day} className="rounded-xl border border-border bg-card/60 p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+                    <div className="h-4 w-16 animate-pulse rounded bg-muted/70" />
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <div className="h-8 animate-pulse rounded bg-muted/70" />
+                    <div className="h-8 animate-pulse rounded bg-muted/70" />
+                    <div className="h-8 animate-pulse rounded bg-muted/70" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : current ? (
+            <div>
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-semibold">
+                    Week of {new Date(current.weekStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
+                  </span>
+                </div>
+                {!hasAccess && (
+                  <span className="text-[11px] text-muted-foreground italic">Yesterday free · Subscribe for today</span>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {(current?.days || WEEK_PLAN.map((p) => ({
+                  day: p.day, date: '', picks: [], combinedOdds: 0,
+                  status: 'upcoming' as const,
+                  stake: p.stake, save: p.save, targetWin: p.targetWin,
+                }))).map((day, i) => {
+                  const browserTodayStr = new Intl.DateTimeFormat('en-CA').format(new Date());
+                  const isToday = day.status === 'active' && (!day.date || day.date === browserTodayStr);
+                  const isYesterday = i === yesterdayPlanIndex;
+                  const isBrowserFuture = day.date > browserTodayStr;
+                  const isSettled = (day.result === 'win' || day.result === 'loss') &&
+                    day.picks.length > 0 && day.picks.every(p => p.result === 'win' || p.result === 'loss');
+                  const nowUTC = Date.now();
+                  const eatHour = Math.floor(((nowUTC % 86400000) + 3 * 3600000) / 3600000) % 24;
+                  const pastEveningCutoff = eatHour >= 21;
+                  const todayFreeAfterCutoff = isToday && pastEveningCutoff;
+                  const isLocked = !isSettled && !day.resultPublished && !hasAccess && !isYesterday &&
+                    !todayFreeAfterCutoff && (day.status === 'upcoming' || isToday);
+
+                  return (
+                    <DayCard
+                      key={day.day}
+                      day={day}
+                      planItem={WEEK_PLAN[i]}
+                      isLocked={isLocked}
+                      isYesterday={!hasAccess && isYesterday}
+                      isSettled={isSettled}
+                      isBrowserFuture={isBrowserFuture && !isSettled}
+                      isAdmin={isAdmin}
+                      onSubscribe={() => setShowSubscribeModal(true)}
+                      fmt={fmt}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground">
+              <Circle className="h-10 w-10 opacity-20" />
+              <p className="text-sm">No picks available yet. Check back shortly.</p>
             </div>
           )}
 
-          {/* Subscribe CTA */}
-          {!hasAccess && (
-            <button
-              onClick={() => setShowSubscribeModal(true)}
-              className="w-full rounded-xl bg-primary text-primary-foreground py-3 text-sm font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-primary/20"
-            >
-              <CreditCard className="h-4 w-4" />
-              Subscribe — {fmt(5000)}
-            </button>
-          )}
+        </div>
 
+        <aside className="space-y-3">
           {/* Weekly Plan Overview table */}
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="border-b border-border bg-muted/30 px-3 py-2.5">
@@ -2021,107 +2094,7 @@ export default function StrategyPage() {
             </span>
           </div>
 
-          {/* Disclaimer */}
-          <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
-            <Info className="h-3 w-3 shrink-0 mt-0.5" />
-            <span>Strategy guide only — not a guarantee. AI-assisted, not financial advice.</span>
-          </div>
 
-          {/* Renewal notice */}
-          {hasAccess && daysRemaining !== undefined && daysRemaining <= 2 && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-              <span>Expires in <strong>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''}</strong>. Renew to keep access.</span>
-            </div>
-          )}
-        </aside>
-
-        {/* ═══════════════════════════════════════════════
-            CENTER — Current week daily picks
-            ═══════════════════════════════════════════════ */}
-        <main className="min-w-0">
-          {!data ? (
-            <div className="space-y-2">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="h-4 w-36 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-28 animate-pulse rounded bg-muted/70" />
-              </div>
-              {WEEK_PLAN.map((plan) => (
-                <div key={plan.day} className="rounded-xl border border-border bg-card/60 p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="h-4 w-32 animate-pulse rounded bg-muted" />
-                    <div className="h-4 w-16 animate-pulse rounded bg-muted/70" />
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
-                    <div className="h-8 animate-pulse rounded bg-muted/70" />
-                    <div className="h-8 animate-pulse rounded bg-muted/70" />
-                    <div className="h-8 animate-pulse rounded bg-muted/70" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : current ? (
-            <div>
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-semibold">
-                    Week of {new Date(current.weekStart).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}
-                  </span>
-                </div>
-                {!hasAccess && (
-                  <span className="text-[11px] text-muted-foreground italic">Yesterday free · Subscribe for today</span>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                {(current?.days || WEEK_PLAN.map((p) => ({
-                  day: p.day, date: '', picks: [], combinedOdds: 0,
-                  status: 'upcoming' as const,
-                  stake: p.stake, save: p.save, targetWin: p.targetWin,
-                }))).map((day, i) => {
-                  const browserTodayStr = new Intl.DateTimeFormat('en-CA').format(new Date());
-                  const isToday = day.status === 'active' && (!day.date || day.date === browserTodayStr);
-                  const isYesterday = i === yesterdayPlanIndex;
-                  const isBrowserFuture = day.date > browserTodayStr;
-                  const isSettled = (day.result === 'win' || day.result === 'loss') &&
-                    day.picks.length > 0 && day.picks.every(p => p.result === 'win' || p.result === 'loss');
-                  const nowUTC = Date.now();
-                  const eatHour = Math.floor(((nowUTC % 86400000) + 3 * 3600000) / 3600000) % 24;
-                  const pastEveningCutoff = eatHour >= 21;
-                  const todayFreeAfterCutoff = isToday && pastEveningCutoff;
-                  const isLocked = !isSettled && !day.resultPublished && !hasAccess && !isYesterday &&
-                    !todayFreeAfterCutoff && (day.status === 'upcoming' || isToday);
-
-                  return (
-                    <DayCard
-                      key={day.day}
-                      day={day}
-                      planItem={WEEK_PLAN[i]}
-                      isLocked={isLocked}
-                      isYesterday={!hasAccess && isYesterday}
-                      isSettled={isSettled}
-                      isBrowserFuture={isBrowserFuture && !isSettled}
-                      isAdmin={isAdmin}
-                      onSubscribe={() => setShowSubscribeModal(true)}
-                      fmt={fmt}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground">
-              <Circle className="h-10 w-10 opacity-20" />
-              <p className="text-sm">No picks available yet. Check back shortly.</p>
-            </div>
-          )}
-        </main>
-
-        {/* ═══════════════════════════════════════════════
-            RIGHT SIDEBAR — Past weeks
-            ═══════════════════════════════════════════════ */}
-        <aside className="min-w-0">
           {past.length > 0 ? (
             <div className="space-y-3">
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -2176,26 +2149,21 @@ export default function StrategyPage() {
               Past weeks will appear here.
             </div>
           )}
+          {/* Disclaimer */}
+          <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
+            <Info className="h-3 w-3 shrink-0 mt-0.5" />
+            <span>Strategy guide only — not a guarantee. AI-assisted, not financial advice.</span>
+          </div>
+
+          {/* Renewal notice */}
+          {hasAccess && daysRemaining !== undefined && daysRemaining <= 2 && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <span>Expires in <strong>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''}</strong>. Renew to keep access.</span>
+            </div>
+          )}
+
         </aside>
-
-      </div>
-
-
-      {/* ── Bottom note bar ── */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0b2450] px-4 py-3 text-white">
-        <p className="flex min-w-0 items-start gap-2 text-[11px] leading-snug text-blue-100/85">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
-          <span>
-            Note: The 3 Daily Odds Winning Strategy is based on a 7-day compounding plan. Outcomes are not guaranteed.
-            Please follow proper staking discipline and bet responsibly.
-          </span>
-        </p>
-        <button
-          onClick={() => setShowSubscribeModal(true)}
-          className="shrink-0 rounded-lg bg-amber-400 px-4 py-2 text-[12px] font-extrabold text-[#0b2450] transition hover:bg-amber-300"
-        >
-          Subscribe Now →
-        </button>
       </div>
 
       {/* ═══════════════════════════════════════════════

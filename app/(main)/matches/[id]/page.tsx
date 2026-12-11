@@ -1209,7 +1209,7 @@ export default function MatchDetailPage({ params }: PageProps) {
   return (
     <div className="light-scope flex min-h-0 flex-1 bg-[#eef4ff]">
       {/* LEFT SIDEBAR — Lineups (lg+) */}
-      <aside className="hidden lg:block w-64 xl:w-72 shrink-0 border-r border-border">
+      <aside className="hidden">
         <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-3">
           <SidebarLineupsPanel
             lineups={lineups}
