@@ -3,6 +3,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import useSWR from 'swr';
 import { TrendingUp, Calendar, Trophy, ChevronDown, ChevronUp, Clock, CheckCircle2, XCircle, Circle, Info, Coins, Lock, Loader2, Phone, ShieldCheck, RefreshCw, X, CreditCard, Bell, BellOff, BarChart2, Target } from 'lucide-react';
 import {
@@ -13,6 +14,7 @@ import type { WeeklyStrategy, DayPrediction, StrategyPick } from '@/app/api/stra
 import { useAuth } from '@/contexts/auth-context';
 import { useAuthModal } from '@/contexts/auth-modal-context';
 import { isPushSupported, getPushPermission, ensurePushSubscribed } from '@/lib/push-client';
+import { StrategyPicksTable } from '@/components/strategy/picks-table';
 import { useCurrency } from '@/contexts/currency-context';
 
 /* ────────────────────────────────────────────────────────── */
@@ -305,7 +307,7 @@ function DayCard({
       </div>
 
       {open && (
-        <div className="border-t border-border px-3 pb-3 pt-3 sm:px-4 space-y-2">
+        <div className="space-y-2 border-t border-slate-200 bg-white px-2 pb-3 pt-3 sm:px-3">
           {/* Browser hasn't hit midnight for this day yet — hide from non-admins */}
           {isBrowserFuture && !isAdmin ? (
             <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
@@ -348,21 +350,7 @@ function DayCard({
               <p className="text-xs">Our team is verifying today&apos;s AI selections before publishing. Check back shortly.</p>
             </div>
           ) : day.picks.length > 0 ? (
-            <>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  {isYesterday ? "Yesterday's Picks" : "Today's Picks"}
-                </p>
-                {day.combinedOdds > 0 && (
-                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-mono font-bold text-primary">
-                    Combined: {day.combinedOdds.toFixed(2)}x
-                  </span>
-                )}
-              </div>
-              {day.picks.map((pick) => (
-                <PickCard key={pick.id} pick={pick} />
-              ))}
-            </>
+            <StrategyPicksTable picks={day.picks} combinedOdds={day.combinedOdds} />
           ) : (
             <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
               <Circle className="h-8 w-8 opacity-30" />
@@ -1737,7 +1725,7 @@ export default function StrategyPage() {
   const expiresDate = access?.expiresAt ? new Date(access.expiresAt) : null;
 
   return (
-    <div className="w-full px-3 py-4 sm:px-4 sm:py-6">
+    <div className="light-scope min-h-screen w-full bg-[#eef4ff] px-3 py-4 sm:px-4 sm:py-6">
       {/* Subscribe Modal */}
       <SubscribeModal
         open={showSubscribeModal}
@@ -1957,7 +1945,7 @@ export default function StrategyPage() {
             <div className="border-b border-border bg-muted/30 px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold">Weekly Plan</span>
+                <span className="text-sm font-semibold text-[#0b1e46]">Weekly Plan</span>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -2135,20 +2123,79 @@ export default function StrategyPage() {
             ═══════════════════════════════════════════════ */}
         <aside className="min-w-0">
           {past.length > 0 ? (
-            <div>
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                <Coins className="h-4 w-4" /> Past Weeks
-              </h2>
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+                  <BarChart2 className="h-4 w-4 text-[#1d4ed8]" />
+                  <h2 className="text-[13px] font-extrabold text-[#0b1e46]">Past Weeks</h2>
+                </div>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                      <th className="px-3 py-1.5 font-bold">Week</th>
+                      <th className="px-3 py-1.5 font-bold">Record</th>
+                      <th className="px-3 py-1.5 text-right font-bold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {past.slice(0, 6).map((week) => {
+                      const wins = week.days.filter(d => d.result === 'win').length;
+                      const losses = week.days.filter(d => d.result === 'loss').length;
+                      const settled = wins + losses > 0;
+                      const won = wins > losses;
+                      return (
+                        <tr key={week.weekId} className="border-b border-slate-100 last:border-0">
+                          <td className="px-3 py-2 text-[11px] font-semibold text-[#0b1e46]">{week.weekId}</td>
+                          <td className="px-3 py-2 text-[11px] text-slate-500">{wins} / {week.days.length}</td>
+                          <td className="px-3 py-2 text-right">
+                            {settled ? (
+                              <span className={cn('inline-flex items-center gap-1 text-[10px] font-bold uppercase', won ? 'text-emerald-600' : 'text-rose-600')}>
+                                <span className={cn('h-1.5 w-1.5 rounded-full', won ? 'bg-emerald-500' : 'bg-rose-500')} />
+                                {won ? 'Win' : 'Loss'}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">Pending</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <div className="border-t border-slate-100 px-3 py-2 text-right">
+                  <Link href="/results" className="text-[11px] font-semibold text-[#1d4ed8] hover:underline">
+                    View All Results →
+                  </Link>
+                </div>
+              </div>
+
               <PastWeeksSidebar past={past} />
             </div>
           ) : (
-            <div className="hidden lg:flex flex-col items-center gap-2 py-10 text-center text-muted-foreground/40">
-              <Coins className="h-8 w-8" />
-              <p className="text-xs">Past weeks will appear here</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 text-center text-[11px] text-slate-400">
+              Past weeks will appear here.
             </div>
           )}
         </aside>
 
+      </div>
+
+
+      {/* ── Bottom note bar ── */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0b2450] px-4 py-3 text-white">
+        <p className="flex min-w-0 items-start gap-2 text-[11px] leading-snug text-blue-100/85">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
+          <span>
+            Note: The 3 Daily Odds Winning Strategy is based on a 7-day compounding plan. Outcomes are not guaranteed.
+            Please follow proper staking discipline and bet responsibly.
+          </span>
+        </p>
+        <button
+          onClick={() => setShowSubscribeModal(true)}
+          className="shrink-0 rounded-lg bg-amber-400 px-4 py-2 text-[12px] font-extrabold text-[#0b2450] transition hover:bg-amber-300"
+        >
+          Subscribe Now →
+        </button>
       </div>
 
       {/* ═══════════════════════════════════════════════

@@ -74,6 +74,34 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+
+/* ── Light surface scope ──
+   Pages that follow the light screenshot design (matches, match page, strategy)
+   opt in with class "light-scope". Everything inside reads light tokens, so the
+   shared cards, borders and text render white instead of navy. */
+.light-scope {
+  color-scheme: light;
+  --background: #eef4ff;
+  --foreground: #0b1e46;
+  --card: #ffffff;
+  --card-foreground: #0b1e46;
+  --popover: #ffffff;
+  --popover-foreground: #0b1e46;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0b1e46;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e8f0fe;
+  --accent-foreground: #1d4ed8;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #93b4f7;
+}
+
 @theme inline {
   --font-sans: 'Geist', 'Geist Fallback';
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
