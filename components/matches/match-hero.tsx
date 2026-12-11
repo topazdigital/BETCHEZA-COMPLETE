@@ -51,7 +51,7 @@ function FormDots({ form }: { form?: string }) {
 function Crest({ name, src }: { name: string; src?: string }) {
   if (!src) {
     return (
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/15 text-2xl font-black text-white ring-2 ring-white/30 sm:h-20 sm:w-20">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 text-xl font-black text-white ring-2 ring-white/30 sm:h-20 sm:w-20 sm:text-2xl">
         {name.slice(0, 1).toUpperCase()}
       </span>
     );
@@ -61,7 +61,7 @@ function Crest({ name, src }: { name: string; src?: string }) {
     <img
       src={src}
       alt={name}
-      className="h-16 w-16 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:h-20 sm:w-20 lg:h-24 lg:w-24"
+      className="h-14 w-14 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:h-20 sm:w-20 lg:h-24 lg:w-24"
     />
   );
 }
@@ -82,15 +82,14 @@ function TeamBlock({
   return (
     <div className="flex min-w-0 flex-col items-center text-center">
       <Crest name={name} src={logo} />
-      <span className="mt-2 line-clamp-2 text-base font-black leading-tight text-white drop-shadow sm:text-lg lg:text-2xl">
+      <span className="mt-1.5 line-clamp-2 text-[13px] font-black leading-tight text-white drop-shadow sm:mt-2 sm:text-lg lg:text-2xl">
         {name.replace(/\s+(FC|AFC)$/i, '').trim()}
       </span>
       <FormDots form={form} />
       {(position || points !== undefined) && (
-        <span className="mt-1 text-[10px] font-semibold text-blue-100/85 sm:text-[11px]">
-          {position ? `Position: ${position}` : ''}
-          {position && points !== undefined ? ' | ' : ''}
-          {points !== undefined ? `Pts: ${points}` : ''}
+        <span className="mt-1 flex flex-wrap items-center justify-center gap-x-1 px-0.5 text-center text-[9px] font-semibold leading-tight text-blue-100/85 sm:text-[11px]">
+          {position ? <span>Pos: {position}</span> : null}
+          {points !== undefined ? <span>Pts: {points}</span> : null}
         </span>
       )}
     </div>
@@ -138,24 +137,24 @@ export function MatchHero({
       {/* Pitch strip at the bottom */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-[linear-gradient(180deg,rgba(16,185,129,0)_0%,rgba(16,185,129,0.30)_70%,rgba(16,185,129,0.55)_100%)]" />
 
-      <div className="relative px-3 pb-5 pt-4 sm:px-6 sm:pb-6">
+      <div className="relative px-2 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         {/* League pill */}
-        <div className="mb-4 flex justify-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0b2450]/80 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm backdrop-blur sm:text-xs">
+        <div className="mb-3 flex justify-center sm:mb-4">
+          <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-white/25 bg-[#0b2450]/80 px-3 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur sm:py-1.5 sm:text-xs">
             <span className="text-amber-300">🏆</span>
             {leagueName}
           </span>
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 sm:gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-0.5 sm:gap-3">
           <TeamBlock name={homeName} logo={homeLogo} form={homeForm} position={homePosition} points={homePoints} />
 
           <div className="flex flex-col items-center">
-            <div className="rounded-xl bg-white/95 px-3 py-2 text-center shadow-lg ring-1 ring-white/50 sm:px-4 sm:py-2.5">
+            <div className="rounded-xl bg-white/95 px-2 py-1.5 text-center shadow-lg ring-1 ring-white/50 sm:px-4 sm:py-2.5">
               <p className="text-[10px] font-bold text-[#0b1e46] sm:text-[11px]">{kickoffDate}</p>
               <p className="font-mono text-xl font-black leading-tight text-[#0b1e46] sm:text-2xl">{kickoffTime}</p>
               {venue && (
-                <p className="mt-0.5 flex max-w-[150px] items-center justify-center gap-1 text-[9px] leading-tight text-slate-500 sm:text-[10px]">
+                <p className="mt-0.5 flex max-w-[92px] items-center justify-center gap-1 text-[8px] leading-tight text-slate-500 sm:max-w-[150px] sm:text-[10px]">
                   <MapPin className="h-2.5 w-2.5 shrink-0" />
                   <span className="truncate">{venue}</span>
                 </p>

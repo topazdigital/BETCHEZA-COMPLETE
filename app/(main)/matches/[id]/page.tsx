@@ -1274,7 +1274,7 @@ export default function MatchDetailPage({ params }: PageProps) {
       ? `${match.homeTeam.name} lead the recent meetings ${h2hHomeWins}-${h2hAwayWins} (${h2hDraws} drawn).`
       : 'No recent head-to-head record for this fixture.',
   ]
-  const tabTriggerClass = 'h-full min-w-0 flex-1 whitespace-nowrap rounded-md px-2.5 py-0 text-[11px] font-bold text-white/80 transition data-[state=active]:bg-white data-[state=active]:text-[#0b2a5c] data-[state=active]:shadow md:text-xs'
+  const tabTriggerClass = 'h-full !flex-auto shrink-0 whitespace-nowrap rounded-md px-2.5 py-0 text-[11px] font-bold text-white/80 transition data-[state=active]:bg-white data-[state=active]:text-[#0b2a5c] data-[state=active]:shadow sm:px-3 md:text-xs'
   const tipAnalysis = pick
     ? `${pick.label} is the strongest value in the ${pick.market} market at ${pick.price.toFixed(2)} (${pick.confidence}% model confidence). ${match.homeTeam.name} come in with ${homeFormStats.wins} wins from their last ${homeFormStats.total || 5}, ${match.awayTeam.name} with ${awayFormStats.wins}.`
     : 'Our model has no clear edge on this match. Check the odds and tips tabs before you bet.'
@@ -1360,7 +1360,7 @@ export default function MatchDetailPage({ params }: PageProps) {
 
         {/* ─── TABS — 5 tabs: Tips | Match | Analysis | Table | News ─── */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-3 flex h-11 w-full gap-0.5 overflow-x-auto rounded-lg bg-[linear-gradient(90deg,#0d2a5c_0%,#14397e_100%)] p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList className="mb-3 flex h-11 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-[linear-gradient(90deg,#0d2a5c_0%,#14397e_100%)] p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsTrigger value="overview" className={tabTriggerClass}>
               <BarChart3 className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
               Match Analysis
