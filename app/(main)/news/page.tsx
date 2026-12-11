@@ -25,7 +25,7 @@ async function loadNewsArticles(): Promise<IndexedNewsArticle[]> {
     await Promise.race([
       seedNewsArticleIndexFromFeeds(),
       new Promise<void>(resolve => {
-        timeout = setTimeout(resolve, 2500);
+        timeout = setTimeout(resolve, 800);
       }),
     ]);
   } catch (error) {

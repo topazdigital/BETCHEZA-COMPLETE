@@ -18,7 +18,10 @@ import { SportsFilter } from '@/components/sports/sports-filter';
 import { BestBetsPanel } from '@/components/home/best-bets-panel';
 import { BetWinnersInFeed } from '@/components/ads/affiliate-banner';
 import { MatchCardNew } from '@/components/matches/match-card-new';
+import { MatchRowLight } from '@/components/matches/match-row-light';
+import { FlagIcon } from '@/components/ui/flag-icon';
 import { SportIcon, LeagueFlag } from '@/components/ui/team-logo';
+import { getSportIcon } from '@/lib/sports-data';
 import { Spinner } from '@/components/ui/spinner';
 import { useMatches, useMatchStats } from '@/lib/hooks/use-matches';
 import useSWR from 'swr';
@@ -571,211 +574,277 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
   }, [visibleMatches]);
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="light-scope min-h-screen bg-[#eef4ff] pb-10">
 
-      {/* ── Creative Left Sidebar ── */}
-      <MatchesLeftSidebar
-        selectedSportId={selectedSportId}
-        onSelectSport={handleSelectSport}
-        matchCounts={matchCounts}
-        liveCount={displayStats.live}
-        todayCount={displayStats.today}
-        dateTab={dateTab}
-        onDateTab={handleDateTab}
-        calendarDate={calendarDate}
-        onCalendarDate={handleCalendarDate}
-        leagueFilter={leagueFilter}
-        onLeagueFilter={setLeagueFilter}
-        allMatchCount={allMatches.length}
-      />
-
-      {/* ── Main Content ── */}
-      <div className="flex-1 overflow-hidden min-w-0 flex flex-col">
-        {/* Sports Filter Bar (top scrollable strip) */}
-        <div className="border-b border-border bg-card/50 px-4 py-2 shrink-0">
-          <SportsFilter
-            selectedSportId={selectedSportId}
-            onSelectSport={handleSelectSport}
-            matchCounts={matchCounts}
-          />
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-4 py-2.5">
-          {/* Header */}
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-lg font-bold text-foreground">
+      {/* ── Header band (no hero image) ── */}
+      <div style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }} className="text-white">
+        <div className="mx-auto max-w-7xl px-4 pb-4 pt-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight md:text-3xl">
+                <span aria-hidden="true">{selectedSportId ? getSportIcon(ALL_SPORTS.find(s => s.id === selectedSportId)?.slug || '') : '🏆'}</span>
                 {(() => {
                   const sport = ALL_SPORTS.find(s => s.id === selectedSportId);
-                  const base = sport ? `${sport.name} Matches` : 'All Matches';
-                  if (dateTab === 'upcoming') return `${base} — Upcoming`;
-                  if (dateTab === 'calendar' && calendarDate) {
-                    try {
-                      const d = new Date(calendarDate + 'T12:00:00');
-                      return `${base} — ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-                    } catch { return base; }
-                  }
-                  return base;
+                  return sport ? `${sport.name} Matches` : 'All Matches';
                 })()}
               </h1>
+              <p className="mt-1 text-sm font-medium text-blue-100/85">
+                {dateTab === 'upcoming'
+                  ? 'Upcoming Fixtures, Predictions & Tips'
+                  : dateTab === 'calendar' && calendarDate
+                  ? `Fixtures on ${new Date(calendarDate + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`
+                  : "Today's Fixtures, "}
+                <span className="font-bold text-amber-300">Predictions & Tips</span>
+              </p>
             </div>
-            <div className="flex gap-2">
-              <Badge
-                variant={statusFilter === 'live' ? 'destructive' : 'outline'}
-                className="cursor-pointer gap-1 h-6 text-[10px]"
+            <div className="flex gap-1.5">
+              <button
                 onClick={() => setStatusFilter(statusFilter === 'live' ? 'all' : 'live')}
+                className={cn(
+                  'flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors',
+                  statusFilter === 'live'
+                    ? 'border-rose-300 bg-rose-500 text-white'
+                    : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
+                )}
               >
                 <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-live" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-300 opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-400" />
                 </span>
                 {displayStats.live} Live
-              </Badge>
-              <Badge variant="outline" className="gap-1 h-6 text-[10px]">
+              </button>
+              <span className="flex h-7 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-[11px] font-bold text-white">
                 <Clock className="h-3 w-3" />
                 {dateTab === 'upcoming' ? `${displayStats.upcoming} Upcoming` : `${displayStats.today} Today`}
-              </Badge>
+              </span>
             </div>
           </div>
+        </div>
 
-          {/* Date tabs */}
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-              {([
-                { v: 'today' as DateTab, label: 'Today', Icon: Clock },
-                { v: 'upcoming' as DateTab, label: 'Upcoming', Icon: CalendarClock },
-                { v: 'calendar' as DateTab, label: 'Pick Date', Icon: CalendarDays },
-              ]).map(({ v, label, Icon }) => (
-                <button
-                  key={v}
-                  onClick={() => handleDateTab(v)}
-                  className={cn(
-                    'flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
-                    dateTab === v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  <Icon className="h-3 w-3" />{label}
-                </button>
-              ))}
-            </div>
-            {dateTab === 'calendar' && (
-              <Input type="date" value={calendarDate} onChange={(e) => handleCalendarDate(e.target.value)} className="h-7 w-36 text-xs" />
-            )}
+        {/* Sport tabs strip */}
+        <div className="border-t border-white/10 bg-[#0d2a5c]">
+          <div className="mx-auto max-w-7xl px-4 py-2">
+            <SportsFilter
+              selectedSportId={selectedSportId}
+              onSelectSport={handleSelectSport}
+              matchCounts={matchCounts}
+              dark
+            />
           </div>
-
-          {/* Filters row */}
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search teams, leagues..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 w-32 text-xs">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                {statusOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value} className="text-xs">{option.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={leagueFilter} onValueChange={setLeagueFilter}>
-              <SelectTrigger className="h-8 w-40 text-xs">
-                <SelectValue placeholder="All Leagues" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all" className="text-xs">All Leagues</SelectItem>
-                {relevantLeagues.map(league => (
-                  <SelectItem key={league.id} value={league.slug} className="text-xs">{league.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline" size="sm" className="h-8 text-xs gap-1.5"
-              onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); }}
-            >
-              <ListFilter className="h-3.5 w-3.5" />Clear
-            </Button>
-          </div>
-
-          {/* Results count */}
-          <div className="mb-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-            {filteredMatches.length} match{filteredMatches.length !== 1 ? 'es' : ''} found
-          {statusFilter === 'live' && <span className="ml-2 text-live">• Updating every 10s</span>}
-          </div>
-
-          {/* Match list */}
-          {(dateTab === 'upcoming' ? upcomingLoading : (swrLoading && allMatches.length === 0)) ? (
-            <div className="flex h-64 items-center justify-center"><Spinner className="h-8 w-8" /></div>
-          ) : filteredMatches.length > 0 ? (
-            <div className="space-y-3">
-              {groupedMatches.map(({ key, sport, league, matches: leagueMatches }) => {
-                const _knownL = ALL_LEAGUES.find(l => l.id === league.id);
-                // For unknown leagues, always derive slug from name so league pages can match it.
-                // Raw ESPN slugs may contain dots/underscores that break URL-to-match resolution.
-                const leagueSlug = _knownL?.slug
-                  || resolveLeagueSlug(league.slug || '')
-                  || league.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-                // For unknown leagues, pass the sport slug as a query param so the league page
-                // can fetch sport-specific matches (avoids SWR cache miss for non-football sports).
-                const leagueHref = _knownL
-                  ? `/leagues/${leagueSlug}`
-                  : `/leagues/${leagueSlug}?sport=${sport.slug}`;
-                return (
-                  <div key={key}>
-                    <div className="mb-1.5 flex items-center justify-between border-b border-border/60 pb-1">
-                      <Link
-                        href={leagueHref}
-                        className="group flex items-center gap-1.5 text-xs font-semibold text-foreground hover:text-primary transition-colors"
-                      >
-                        <SportIcon sportSlug={sport.slug} size="sm" />
-                        <LeagueFlag countryCode={league.countryCode} size="xs" />
-                        <span className="text-muted-foreground text-[10px] uppercase tracking-wider group-hover:text-primary/70">{league.country}</span>
-                        <span className="group-hover:underline underline-offset-4">{league.name}</span>
-                        <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px] font-bold">{leagueMatches.length}</Badge>
-                        <ChevronRight className="h-3 w-3 text-muted-foreground/60 group-hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
-                      </Link>
-                    </div>
-                    <div className="space-y-1">
-                      {leagueMatches.map(match => (
-                        <MatchCardNew key={match.id} match={match} variant="compact" showLeague={false} />
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-              {hasMore ? (
-                <div ref={sentinelRef} className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                  <Spinner className="h-4 w-4" />
-                  <span>Loading more… ({visibleCount} of {filteredMatches.length})</span>
-                </div>
-              ) : filteredMatches.length > PAGE_SIZE ? (
-                <div className="py-6 text-center text-[11px] text-muted-foreground">All {filteredMatches.length} matches loaded.</div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border bg-card p-10 text-center">
-              <Calendar className="mx-auto h-10 w-10 text-muted-foreground" />
-              <h3 className="mt-3 text-base font-semibold text-foreground">No matches found</h3>
-              <p className="mt-1 text-xs text-muted-foreground">Try adjusting your filters or check back later</p>
-              <Button
-                className="mt-4 h-8 text-xs"
-                onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); }}
-              >
-                Clear Filters
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Right sidebar — best bets on xl+ */}
-      <aside className="hidden xl:block w-72 shrink-0 border-l border-border">
-        <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-3 space-y-3">
-          <BestBetsPanel matches={filteredMatches.slice(0, 20)} />
-          <BetWinnersInFeed />
+      <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_292px]">
+          <div className="min-w-0">
+
+            {/* ── Today's Matches card ── */}
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 sm:px-4">
+                <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-[#0b1e46]">
+                  <Calendar className="h-4 w-4 text-[#1d4ed8]" />
+                  {dateTab === 'upcoming' ? 'Upcoming Matches' : "Today's Matches"}
+                </h2>
+                <div className="flex flex-wrap items-center gap-1">
+                  {Array.from({ length: 4 }, (_, i) => {
+                    const d = new Date();
+                    d.setDate(d.getDate() + i);
+                    const iso = toLocalISODate(d);
+                    const active = (i === 0 && dateTab === 'today') || (dateTab === 'calendar' && calendarDate === iso);
+                    return (
+                      <button
+                        key={iso}
+                        onClick={() => {
+                          if (i === 0) { handleDateTab('today'); return; }
+                          handleDateTab('calendar');
+                          handleCalendarDate(iso);
+                        }}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                          active ? 'bg-[#1d4ed8] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                        )}
+                      >
+                        {i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => handleDateTab('upcoming')}
+                    className={cn(
+                      'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                      dateTab === 'upcoming' ? 'bg-[#1d4ed8] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                    )}
+                  >
+                    All Dates
+                  </button>
+                </div>
+              </div>
+
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 sm:px-4">
+                <div className="relative min-w-[140px] flex-1 sm:max-w-[220px]">
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search teams, leagues..."
+                    className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-[12px] text-[#0b1e46] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[12px] text-slate-600 focus:border-[#1d4ed8] focus:outline-none"
+                >
+                  {statusOptions.map(option => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={leagueFilter}
+                  onChange={(e) => setLeagueFilter(e.target.value)}
+                  className="h-8 max-w-[160px] rounded-md border border-slate-200 bg-white px-2 text-[12px] text-slate-600 focus:border-[#1d4ed8] focus:outline-none"
+                >
+                  <option value="all">All Leagues</option>
+                  {relevantLeagues.map(league => (
+                    <option key={league.id} value={league.slug}>{league.name}</option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={calendarDate}
+                  onChange={(e) => { handleCalendarDate(e.target.value); handleDateTab('calendar'); }}
+                  className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
+                />
+                <button
+                  onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); }}
+                  className="flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-50"
+                >
+                  <ListFilter className="h-3.5 w-3.5" />Clear
+                </button>
+              </div>
+
+              <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:px-4">
+                {filteredMatches.length} match{filteredMatches.length !== 1 ? 'es' : ''} found
+                {statusFilter === 'live' && <span className="ml-2 text-rose-500">• updating every 10s</span>}
+              </div>
+
+              {(dateTab === 'upcoming' ? upcomingLoading : (swrLoading && allMatches.length === 0)) ? (
+                <div className="flex h-64 items-center justify-center"><Spinner className="h-8 w-8" /></div>
+              ) : filteredMatches.length > 0 ? (
+                <div>
+                  {groupedMatches.map(({ key, sport, league, matches: leagueMatches }) => {
+                    const _knownL = ALL_LEAGUES.find(l => l.id === league.id);
+                    const leagueSlug = _knownL?.slug
+                      || resolveLeagueSlug((league as { slug?: string }).slug || '')
+                      || league.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                    const leagueHref = _knownL
+                      ? `/leagues/${leagueSlug}`
+                      : `/leagues/${leagueSlug}?sport=${sport.slug}`;
+                    return (
+                      <div key={key} className="border-t border-slate-100 first:border-t-0">
+                        <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 sm:px-4">
+                          <Link href={leagueHref} className="group flex min-w-0 items-center gap-1.5">
+                            <LeagueFlag countryCode={league.countryCode} size="xs" />
+                            <span className="truncate text-[11px] font-bold text-[#0b1e46] group-hover:text-[#1d4ed8]">
+                              {league.name}
+                            </span>
+                            <span className="hidden shrink-0 text-[10px] text-slate-400 sm:inline">– {league.country}</span>
+                          </Link>
+                          <Link
+                            href={leagueHref}
+                            className="flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#1d4ed8] hover:underline"
+                          >
+                            View League Fixtures
+                            <ChevronRight className="h-3 w-3" />
+                          </Link>
+                        </div>
+                        {leagueMatches.map(match => (
+                          <MatchRowLight key={match.id} match={match} timezone={getBrowserTimezone()} />
+                        ))}
+                      </div>
+                    );
+                  })}
+                  {hasMore ? (
+                    <div ref={sentinelRef} className="flex items-center justify-center gap-2 py-4 text-[11px] text-slate-400">
+                      <Spinner className="h-4 w-4" />
+                      <span>Loading more… ({visibleCount} of {filteredMatches.length})</span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="p-10 text-center">
+                  <Calendar className="mx-auto h-9 w-9 text-slate-300" />
+                  <h3 className="mt-2 text-sm font-bold text-[#0b1e46]">No matches found</h3>
+                  <p className="mt-1 text-xs text-slate-500">Try another date or clear the filters.</p>
+                  <button
+                    className="mt-3 rounded-md bg-[#1d4ed8] px-3 py-1.5 text-xs font-bold text-white"
+                    onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); }}
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* ── Right rail ── */}
+          <aside className="hidden space-y-3 xl:block">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+                <Trophy className="h-4 w-4 text-amber-500" />
+                <h3 className="text-[13px] font-extrabold text-[#0b1e46]">Popular Leagues</h3>
+              </div>
+              <ul className="p-1.5">
+                {POPULAR_LEAGUES.map((league) => (
+                  <li key={league.slug}>
+                    <Link
+                      href={`/leagues/${league.slug}`}
+                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1d4ed8]"
+                    >
+                      <FlagIcon countryCode={league.countryCode} size="sm" />
+                      <span className="truncate">{league.name}</span>
+                      <ChevronRight className="ml-auto h-3 w-3 shrink-0 text-slate-300" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div
+              className="overflow-hidden rounded-xl p-4 text-white shadow-sm"
+              style={{ background: 'linear-gradient(135deg,#0b2450 0%,#123a86 100%)' }}
+            >
+              <h3 className="text-base font-black leading-tight">
+                Win Big with <span className="text-amber-300">Betcheza!</span>
+              </h3>
+              <p className="mt-1.5 text-[11px] leading-snug text-blue-100/80">
+                AI picks, expert tips and live odds in one place.
+              </p>
+              <Link
+                href="/tips"
+                className="mt-3 inline-flex items-center gap-1 rounded-md bg-amber-400 px-3 py-1.5 text-[11px] font-extrabold text-[#0b2450] hover:bg-amber-300"
+              >
+                View Today&apos;s Tips
+                <ChevronRight className="h-3 w-3" />
+              </Link>
+            </div>
+
+          </aside>
         </div>
-      </aside>
+
+        {/* Bottom promo strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[#0b1e46]">
+            <span className="flex items-center gap-2 text-[12px] font-bold"><TrendingUp className="h-4 w-4 text-[#1d4ed8]" />Expert Analysis &amp; Stats</span>
+            <span className="flex items-center gap-2 text-[12px] font-bold"><Trophy className="h-4 w-4 text-[#1d4ed8]" />Winning Tips Daily</span>
+            <span className="flex items-center gap-2 text-[12px] font-bold"><Star className="h-4 w-4 text-[#1d4ed8]" />Trusted by Millions</span>
+          </div>
+          <Link href="/register" className="rounded-lg bg-amber-400 px-4 py-2 text-[12px] font-extrabold text-[#0b2450] hover:bg-amber-300">
+            Join Now
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

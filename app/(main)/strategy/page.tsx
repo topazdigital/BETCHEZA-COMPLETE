@@ -3,8 +3,9 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import useSWR from 'swr';
-import { TrendingUp, Calendar, Trophy, ChevronDown, ChevronUp, Clock, CheckCircle2, XCircle, Circle, Info, Coins, Lock, Loader2, Phone, ShieldCheck, RefreshCw, X, CreditCard, Bell, BellOff, BarChart2 } from 'lucide-react';
+import { TrendingUp, Calendar, Trophy, ChevronDown, ChevronUp, Clock, CheckCircle2, XCircle, Circle, Info, Coins, Lock, Loader2, Phone, ShieldCheck, RefreshCw, X, CreditCard, Bell, BellOff, BarChart2, Target } from 'lucide-react';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine,
 } from 'recharts';
@@ -13,6 +14,7 @@ import type { WeeklyStrategy, DayPrediction, StrategyPick } from '@/app/api/stra
 import { useAuth } from '@/contexts/auth-context';
 import { useAuthModal } from '@/contexts/auth-modal-context';
 import { isPushSupported, getPushPermission, ensurePushSubscribed } from '@/lib/push-client';
+import { StrategyPicksTable } from '@/components/strategy/picks-table';
 import { useCurrency } from '@/contexts/currency-context';
 
 /* ────────────────────────────────────────────────────────── */
@@ -222,80 +224,90 @@ function DayCard({
   });
 
   return (
-    <div className={cn(
-      'rounded-xl border transition-all',
-      isActive ? 'border-primary/60 bg-primary/5 shadow-md shadow-primary/10' : 'border-border bg-card',
-      isLocked && !isYesterday && 'opacity-70',
-    )}>
+    <div
+      id={`strategy-day-${day.day}`}
+      className={cn(
+        'overflow-hidden rounded-xl border transition-all',
+        isActive ? 'border-[#1d4ed8] shadow-md shadow-[#1d4ed8]/15' : 'border-border bg-card',
+        isLocked && !isYesterday && 'opacity-80',
+      )}
+    >
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 p-3 sm:p-4"
+        className={cn(
+          'flex w-full items-center justify-between gap-3 p-3 text-left text-white transition-colors sm:p-4',
+          isActive ? 'bg-[#1d4ed8]' : 'bg-[#0b2450] hover:bg-[#123a86]',
+        )}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold text-sm',
-            isActive ? 'bg-primary text-primary-foreground' :
-            day.result === 'win' ? 'bg-green-500 text-white' :
-            day.result === 'loss' ? 'bg-red-500 text-white' :
-            isCompleted ? 'bg-muted text-muted-foreground' : 'bg-muted/60 text-muted-foreground'
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black',
+            isActive ? 'bg-white text-[#1d4ed8]' :
+            day.result === 'win' ? 'bg-emerald-500 text-white' :
+            day.result === 'loss' ? 'bg-rose-500 text-white' :
+            isCompleted ? 'bg-white/15 text-white/70' : 'bg-white/10 text-white/70',
           )}>
-            {isLocked && !isYesterday ? <Lock className="h-4 w-4" /> : day.result === 'win' ? '✓' : day.result === 'loss' ? '✗' : `D${day.day}`}
+            {isLocked && !isYesterday ? <Lock className="h-4 w-4" /> : day.result === 'win' ? '✓' : day.result === 'loss' ? '✗' : day.day}
           </div>
-          <div className="text-left">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm">Day {day.day}</span>
-              {isActive && <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary uppercase">Today</span>}
-              {isYesterday && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground uppercase">Yesterday</span>}
+          <div className="min-w-0 text-left">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-bold">
+                Day {day.day}
+                <span className="hidden font-medium text-white/70 sm:inline">
+                  {' – '}{new Date(day.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+                </span>
+              </span>
+              {isActive && <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Active</span>}
+              {isYesterday && <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium uppercase text-white/80">Yesterday</span>}
               {isLocked && !isYesterday && (
                 <span
                   role="button"
                   tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); onSubscribe?.(); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); onSubscribe?.(); } }}
-                  className="rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-primary-foreground uppercase hover:bg-primary/80 transition-colors cursor-pointer"
+                  className="cursor-pointer rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary-foreground transition-colors hover:bg-primary/80"
                 >
                   Subscribe
                 </span>
               )}
               {isCompleted && day.result && !isLocked && (
-                <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', day.result === 'win' ? 'bg-green-500/20 text-green-600' : 'bg-red-500/20 text-red-600')}>
+                <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', day.result === 'win' ? 'bg-emerald-500/25 text-emerald-200' : 'bg-rose-500/25 text-rose-200')}>
                   {day.result}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">{new Date(day.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+            <p className="text-[11px] text-white/60 sm:hidden">
+              {new Date(day.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="hidden sm:flex items-center gap-4 text-right text-sm">
-            <div>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Stake</p>
-              <p className="font-mono font-bold text-foreground">{formatKES(planItem.stake)}</p>
-            </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="hidden items-center gap-3 text-right text-[11px] sm:flex">
+            <span className="text-white/70">
+              Stake: <span className="font-mono font-bold text-white">{fmt(planItem.stake)}</span>
+            </span>
             {planItem.save > 0 && (
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Save</p>
-                <p className="font-mono font-bold text-blue-500">{formatKES(planItem.save)}</p>
-              </div>
+              <span className="text-white/70">
+                Save: <span className="font-mono font-bold text-sky-300">{fmt(planItem.save)}</span>
+              </span>
             )}
-            <div>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Target Win</p>
-              <p className="font-mono font-bold text-green-500">{formatKES(planItem.targetWin)}</p>
-            </div>
+            <span className="text-white/70">
+              Target Win: <span className="font-mono font-bold text-emerald-300">{fmt(planItem.targetWin)}</span>
+            </span>
           </div>
-          {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+          {open ? <ChevronUp className="h-4 w-4 text-white/70" /> : <ChevronDown className="h-4 w-4 text-white/70" />}
         </div>
       </button>
 
       {/* Mobile stake info */}
-      <div className="sm:hidden flex items-center gap-3 px-3 pb-2 text-xs">
+      <div className="flex items-center gap-3 px-3 pb-2 pt-2 text-xs sm:hidden">
         <span className="text-muted-foreground">Stake: <span className="font-mono font-bold text-foreground">{fmt(planItem.stake)}</span></span>
         {planItem.save > 0 && <span className="text-muted-foreground">Save: <span className="font-mono font-bold text-blue-500">{fmt(planItem.save)}</span></span>}
         <span className="text-muted-foreground">Win: <span className="font-mono font-bold text-green-500">{fmt(planItem.targetWin)}</span></span>
       </div>
 
       {open && (
-        <div className="border-t border-border px-3 pb-3 pt-3 sm:px-4 space-y-2">
+        <div className="space-y-2 border-t border-slate-200 bg-white px-2 pb-3 pt-3 sm:px-3">
           {/* Browser hasn't hit midnight for this day yet — hide from non-admins */}
           {isBrowserFuture && !isAdmin ? (
             <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
@@ -338,21 +350,7 @@ function DayCard({
               <p className="text-xs">Our team is verifying today&apos;s AI selections before publishing. Check back shortly.</p>
             </div>
           ) : day.picks.length > 0 ? (
-            <>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                  {isYesterday ? "Yesterday's Picks" : "Today's Picks"}
-                </p>
-                {day.combinedOdds > 0 && (
-                  <span className="rounded bg-primary/10 px-2 py-0.5 text-xs font-mono font-bold text-primary">
-                    Combined: {day.combinedOdds.toFixed(2)}x
-                  </span>
-                )}
-              </div>
-              {day.picks.map((pick) => (
-                <PickCard key={pick.id} pick={pick} />
-              ))}
-            </>
+            <StrategyPicksTable picks={day.picks} combinedOdds={day.combinedOdds} />
           ) : (
             <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
               <Circle className="h-8 w-8 opacity-30" />
@@ -1727,7 +1725,7 @@ export default function StrategyPage() {
   const expiresDate = access?.expiresAt ? new Date(access.expiresAt) : null;
 
   return (
-    <div className="w-full px-3 py-4 sm:px-4 sm:py-6">
+    <div className="light-scope min-h-screen w-full bg-[#eef4ff] px-3 py-4 sm:px-4 sm:py-6">
       {/* Subscribe Modal */}
       <SubscribeModal
         open={showSubscribeModal}
@@ -1813,172 +1811,128 @@ export default function StrategyPage() {
         </div>
       )}
 
-      {/* ── Page Header ── */}
-      <div className="mb-5">
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-            <h1 className="text-xl font-bold">3 Daily Odds Winning Strategy</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <StrategyNotifBell />
-            {isAdmin && (
-              <button
-                onClick={handleResettle}
-                disabled={resettling}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition-colors disabled:opacity-60"
-                title="Re-settle all pending picks from past matches"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${resettling ? 'animate-spin' : ''}`} />
-                {resettling ? 'Settling…' : 'Resettle Picks'}
-              </button>
-            )}
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          A 7-day compounding football bet strategy. Each day we publish picks whose <strong>combined odds land between 3.0–4.0</strong>. Subscribe weekly — your personal 7-day plan starts the day you join.
-        </p>
-        {resettleResult !== null && (
-          <div className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${resettleResult.totalFixed > 0 ? 'bg-green-500/10 text-green-600 border border-green-500/20' : 'bg-muted text-muted-foreground'}`}>
-            {resettleResult.totalFixed > 0
-              ? `✓ Settled ${resettleResult.totalFixed} pick${resettleResult.totalFixed !== 1 ? 's' : ''} across ${resettleResult.daysUpdated} day${resettleResult.daysUpdated !== 1 ? 's' : ''}`
-              : 'All picks already up to date — no changes needed'}
-          </div>
-        )}
-      </div>
-
-      {/* ── 3-Column Layout ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,280px)_1fr_minmax(220px,280px)] gap-5 items-start">
-
-        {/* ═══════════════════════════════════════════════
-            LEFT SIDEBAR — Plan overview + subscription
-            ═══════════════════════════════════════════════ */}
-        <aside className="lg:sticky lg:top-4 space-y-3">
-
-          {/* Active subscription badge */}
-          {hasAccess && expiresDate && (
-            <div className="flex flex-col gap-1 rounded-xl border border-green-500/30 bg-green-500/8 px-3 py-2.5">
-              <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span className="font-semibold">Active subscription</span>
-              </div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground pl-6">
-                <span>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''} remaining</span>
-                <span>Renews {expiresDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-              </div>
-            </div>
-          )}
-
-          {/* How it works — non-subscribers */}
-          {!hasAccess && (
-            <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-3 text-xs text-blue-700 dark:text-blue-300 space-y-1">
-              <p className="font-semibold flex items-center gap-1.5"><Info className="h-3.5 w-3.5 shrink-0" /> How it works</p>
-              <p>Pay {fmt(5000)} and your <strong>personal 7-day plan starts immediately</strong>. Yesterday&apos;s picks are always free.</p>
-            </div>
-          )}
-
-          {/* Subscribe CTA */}
-          {!hasAccess && (
-            <button
-              onClick={() => setShowSubscribeModal(true)}
-              className="w-full rounded-xl bg-primary text-primary-foreground py-3 text-sm font-bold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-primary/20"
-            >
-              <CreditCard className="h-4 w-4" />
-              Subscribe — {fmt(5000)}
-            </button>
-          )}
-
-          {/* Weekly Plan Overview table */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="border-b border-border bg-muted/30 px-3 py-2.5">
-              <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold">Weekly Plan</span>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border text-[10px] text-muted-foreground uppercase tracking-wide">
-                    <th className="px-3 py-2.5 text-left font-medium">Day</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Stake</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-blue-500">Save</th>
-                    <th className="px-3 py-2.5 text-right font-medium text-green-500">Win</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {WEEK_PLAN.map((p) => {
-                    const dayData = current?.days?.find(d => d.day === p.day);
-                    const todayDayNum = current?.days?.find(d => d.status === 'active')?.day;
-                    const isCurrentDay = todayDayNum === p.day;
-                    const result = dayData?.result;
-                    return (
-                      <tr key={p.day} className={cn(
-                        'border-b border-border/50 last:border-0 transition-colors',
-                        isCurrentDay ? 'bg-primary/8' :
-                        result === 'win' ? 'bg-green-500/5' :
-                        result === 'loss' ? 'bg-red-500/5' :
-                        'hover:bg-muted/20'
-                      )}>
-                        <td className="px-3 py-2.5 font-medium">
-                          <div className="flex items-center gap-1.5">
-                            <span className={cn(
-                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
-                              isCurrentDay ? 'bg-primary text-primary-foreground' :
-                              result === 'win' ? 'bg-green-500 text-white' :
-                              result === 'loss' ? 'bg-red-500 text-white' :
-                              'bg-muted text-muted-foreground'
-                            )}>
-                              {result === 'win' ? '✓' : result === 'loss' ? '✗' : p.day}
-                            </span>
-                            <span className={cn('font-semibold', isCurrentDay ? 'text-primary' : '')}>D{p.day}</span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{fmt(p.stake)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono text-blue-500 font-semibold">{p.save > 0 ? fmt(p.save) : '—'}</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-green-500">{fmt(p.targetWin)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-muted/30 text-[10px] font-semibold border-t border-border">
-                    <td className="px-3 py-2.5 text-muted-foreground">Total</td>
-                    <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{fmt(WEEK_PLAN.reduce((s, p) => s + p.stake, 0))}</td>
-                    <td className="px-3 py-2.5 text-right font-mono text-blue-500">{fmt(WEEK_PLAN.reduce((s, p) => s + p.save, 0))}</td>
-                    <td className="px-3 py-2.5 text-right font-mono text-green-600">{fmt(WEEK_PLAN.reduce((s, p) => s + p.targetWin, 0))}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-            <div className="px-3 pb-2.5 pt-1.5">
-              <p className="text-[10px] text-muted-foreground leading-relaxed">
-                Save a portion each day — total savings {fmt(WEEK_PLAN.reduce((s, p) => s + p.save, 0))}. Stake only what you can afford to lose.
+      {/* ── Header band (no hero image) ── */}
+      <div
+        className="mb-4 overflow-hidden rounded-2xl text-white shadow-lg shadow-black/10"
+        style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }}
+      >
+        <div className="px-4 py-4 sm:px-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="flex flex-wrap items-center gap-2 text-xl font-black tracking-tight sm:text-2xl">
+                <Trophy className="h-6 w-6 shrink-0 text-amber-300" />
+                <span>3 Daily Odds <span className="text-amber-300">Winning Strategy</span></span>
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm leading-snug text-blue-100/85">
+                A 7-day compounding football bet strategy. Each day we publish picks whose{' '}
+                <strong className="text-white">combined odds land between 3.0–4.0</strong>.
               </p>
             </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <StrategyNotifBell />
+              {isAdmin && (
+                <button
+                  onClick={handleResettle}
+                  disabled={resettling}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 disabled:opacity-60"
+                  title="Re-settle all pending picks from past matches"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${resettling ? 'animate-spin' : ''}`} />
+                  {resettling ? 'Settling…' : 'Resettle Picks'}
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Disclaimer */}
-          <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
-            <Info className="h-3 w-3 shrink-0 mt-0.5" />
-            <span>Strategy guide only — not a guarantee. AI-assisted, not financial advice.</span>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-400/15 px-3 py-1.5 text-[11px] font-semibold text-amber-200 ring-1 ring-amber-400/30">
+            <span className="flex items-center gap-1.5">
+              <Target className="h-3.5 w-3.5 shrink-0" />
+              Combined daily odds: 3.0 – 4.0
+            </span>
+            <span className="hidden h-3 w-px bg-amber-300/40 sm:block" />
+            <span>Subscribe weekly — your personal 7-day plan starts the day you join.</span>
           </div>
 
-          {/* Renewal notice */}
-          {hasAccess && daysRemaining !== undefined && daysRemaining <= 2 && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
-              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
-              <span>Expires in <strong>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''}</strong>. Renew to keep access.</span>
+          {resettleResult !== null && (
+            <div className={`mt-2 rounded-lg px-3 py-2 text-xs font-medium ${resettleResult.totalFixed > 0 ? 'bg-emerald-500/20 text-emerald-200' : 'bg-white/10 text-blue-100'}`}>
+              {resettleResult.totalFixed > 0
+                ? `✓ Settled ${resettleResult.totalFixed} pick${resettleResult.totalFixed !== 1 ? 's' : ''} across ${resettleResult.daysUpdated} day${resettleResult.daysUpdated !== 1 ? 's' : ''}`
+                : 'All picks already up to date — no changes needed'}
             </div>
           )}
-        </aside>
+        </div>
 
-        {/* ═══════════════════════════════════════════════
-            CENTER — Current week daily picks
-            ═══════════════════════════════════════════════ */}
-        <main className="min-w-0">
+        {/* Day strip — 1 to 7 with the current day highlighted */}
+        <div className="flex gap-1.5 overflow-x-auto border-t border-white/10 bg-black/15 px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {WEEK_PLAN.map((p) => {
+            const dayData = current?.days?.find(d => d.day === p.day);
+            const isActive = dayData?.status === 'active';
+            const decided = dayData?.result;
+            return (
+              <button
+                key={p.day}
+                onClick={() => document.getElementById(`strategy-day-${p.day}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                className={cn(
+                  'flex min-w-[96px] flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors',
+                  isActive
+                    ? 'bg-[#1d4ed8] text-white shadow-md shadow-black/20'
+                    : 'bg-white/8 text-blue-100 hover:bg-white/15',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black',
+                    isActive ? 'bg-white text-[#1d4ed8]' : decided === 'win' ? 'bg-emerald-500 text-white' : decided === 'loss' ? 'bg-rose-500 text-white' : 'bg-white/15 text-white',
+                  )}
+                >
+                  {decided === 'win' ? '✓' : decided === 'loss' ? '✗' : p.day}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[11px] font-bold leading-tight">Day {p.day}</span>
+                  <span className={cn('block truncate text-[9px] leading-tight', isActive ? 'text-white/80' : 'text-blue-100/60')}>
+                    {isActive ? 'Active' : decided ? (decided === 'win' ? 'Won' : 'Lost') : 'Pending'}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Main layout: day plan + weekly rail ── */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+
+          {/* Subscription strip */}
+          {(!hasAccess || (hasAccess && expiresDate)) && (
+            <div className="mb-3 space-y-2">
+              {hasAccess && expiresDate && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-emerald-700">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <ShieldCheck className="h-4 w-4 shrink-0" /> Active subscription · {daysRemaining} day{daysRemaining !== 1 ? 's' : ''} remaining
+                  </span>
+                  <span className="text-[11px]">Renews {expiresDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                </div>
+              )}
+              {!hasAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c7d9f8] bg-[#eaf1fe] px-3 py-2.5">
+                  <p className="flex min-w-0 items-center gap-2 text-[12px] text-[#0b1e46]">
+                    <Info className="h-4 w-4 shrink-0 text-[#1d4ed8]" />
+                    <span>Pay {fmt(5000)} and your <strong>personal 7-day plan starts immediately</strong>. Yesterday&apos;s picks are always free.</span>
+                  </p>
+                  <button
+                    onClick={() => setShowSubscribeModal(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1d4ed8] px-3 py-2 text-[12px] font-bold text-white transition hover:bg-[#1e40af]"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Subscribe — {fmt(5000)}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+
           {!data ? (
             <div className="space-y-2">
               <div className="mb-3 flex items-center justify-between">
@@ -2055,27 +2009,161 @@ export default function StrategyPage() {
               <p className="text-sm">No picks available yet. Check back shortly.</p>
             </div>
           )}
-        </main>
 
-        {/* ═══════════════════════════════════════════════
-            RIGHT SIDEBAR — Past weeks
-            ═══════════════════════════════════════════════ */}
-        <aside className="min-w-0">
+        </div>
+
+        <aside className="space-y-3">
+          {/* Weekly Plan Overview table */}
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="border-b border-border bg-muted/30 px-3 py-2.5">
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold text-[#0b1e46]">Weekly Plan</span>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border text-[10px] text-muted-foreground uppercase tracking-wide">
+                    <th className="px-3 py-2.5 text-left font-medium">Day</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Stake</th>
+                    <th className="px-3 py-2.5 text-right font-medium text-blue-500">Save</th>
+                    <th className="px-3 py-2.5 text-right font-medium text-green-500">Win</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {WEEK_PLAN.map((p) => {
+                    const dayData = current?.days?.find(d => d.day === p.day);
+                    const todayDayNum = current?.days?.find(d => d.status === 'active')?.day;
+                    const isCurrentDay = todayDayNum === p.day;
+                    const result = dayData?.result;
+                    return (
+                      <tr key={p.day} className={cn(
+                        'border-b border-border/50 last:border-0 transition-colors',
+                        isCurrentDay ? 'bg-primary/8' :
+                        result === 'win' ? 'bg-green-500/5' :
+                        result === 'loss' ? 'bg-red-500/5' :
+                        'hover:bg-muted/20'
+                      )}>
+                        <td className="px-3 py-2.5 font-medium">
+                          <div className="flex items-center gap-1.5">
+                            <span className={cn(
+                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
+                              isCurrentDay ? 'bg-primary text-primary-foreground' :
+                              result === 'win' ? 'bg-green-500 text-white' :
+                              result === 'loss' ? 'bg-red-500 text-white' :
+                              'bg-muted text-muted-foreground'
+                            )}>
+                              {result === 'win' ? '✓' : result === 'loss' ? '✗' : p.day}
+                            </span>
+                            <span className={cn('font-semibold', isCurrentDay ? 'text-primary' : '')}>D{p.day}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{fmt(p.stake)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-blue-500 font-semibold">{p.save > 0 ? fmt(p.save) : '—'}</td>
+                        <td className="px-3 py-2.5 text-right font-mono font-bold text-green-500">{fmt(p.targetWin)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted/30 text-[10px] font-semibold border-t border-border">
+                    <td className="px-3 py-2.5 text-muted-foreground">Total</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-muted-foreground">{fmt(WEEK_PLAN.reduce((s, p) => s + p.stake, 0))}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-blue-500">{fmt(WEEK_PLAN.reduce((s, p) => s + p.save, 0))}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-green-600">{fmt(WEEK_PLAN.reduce((s, p) => s + p.targetWin, 0))}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div className="px-3 pb-2.5 pt-1.5">
+              <p className="text-[10px] text-muted-foreground leading-relaxed">
+                Save a portion each day — total savings {fmt(WEEK_PLAN.reduce((s, p) => s + p.save, 0))}. Stake only what you can afford to lose.
+              </p>
+            </div>
+          </div>
+
+          {/* Total potential win */}
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-400 px-3 py-2.5 text-[#0b2450] shadow-sm">
+            <div className="flex items-center gap-2">
+              <Coins className="h-5 w-5 shrink-0" />
+              <span className="text-xs font-bold leading-tight">Total Potential Win:</span>
+            </div>
+            <span className="shrink-0 font-mono text-base font-black">
+              {fmt(WEEK_PLAN.reduce((s, p) => s + p.targetWin, 0))}
+            </span>
+          </div>
+
+
           {past.length > 0 ? (
-            <div>
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                <Coins className="h-4 w-4" /> Past Weeks
-              </h2>
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+                  <BarChart2 className="h-4 w-4 text-[#1d4ed8]" />
+                  <h2 className="text-[13px] font-extrabold text-[#0b1e46]">Past Weeks</h2>
+                </div>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                      <th className="px-3 py-1.5 font-bold">Week</th>
+                      <th className="px-3 py-1.5 font-bold">Record</th>
+                      <th className="px-3 py-1.5 text-right font-bold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {past.slice(0, 6).map((week) => {
+                      const wins = week.days.filter(d => d.result === 'win').length;
+                      const losses = week.days.filter(d => d.result === 'loss').length;
+                      const settled = wins + losses > 0;
+                      const won = wins > losses;
+                      return (
+                        <tr key={week.weekId} className="border-b border-slate-100 last:border-0">
+                          <td className="px-3 py-2 text-[11px] font-semibold text-[#0b1e46]">{week.weekId}</td>
+                          <td className="px-3 py-2 text-[11px] text-slate-500">{wins} / {week.days.length}</td>
+                          <td className="px-3 py-2 text-right">
+                            {settled ? (
+                              <span className={cn('inline-flex items-center gap-1 text-[10px] font-bold uppercase', won ? 'text-emerald-600' : 'text-rose-600')}>
+                                <span className={cn('h-1.5 w-1.5 rounded-full', won ? 'bg-emerald-500' : 'bg-rose-500')} />
+                                {won ? 'Win' : 'Loss'}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">Pending</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <div className="border-t border-slate-100 px-3 py-2 text-right">
+                  <Link href="/results" className="text-[11px] font-semibold text-[#1d4ed8] hover:underline">
+                    View All Results →
+                  </Link>
+                </div>
+              </div>
+
               <PastWeeksSidebar past={past} />
             </div>
           ) : (
-            <div className="hidden lg:flex flex-col items-center gap-2 py-10 text-center text-muted-foreground/40">
-              <Coins className="h-8 w-8" />
-              <p className="text-xs">Past weeks will appear here</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 text-center text-[11px] text-slate-400">
+              Past weeks will appear here.
             </div>
           )}
-        </aside>
+          {/* Disclaimer */}
+          <div className="flex items-start gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-400">
+            <Info className="h-3 w-3 shrink-0 mt-0.5" />
+            <span>Strategy guide only — not a guarantee. AI-assisted, not financial advice.</span>
+          </div>
 
+          {/* Renewal notice */}
+          {hasAccess && daysRemaining !== undefined && daysRemaining <= 2 && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-400">
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+              <span>Expires in <strong>{daysRemaining} day{daysRemaining !== 1 ? 's' : ''}</strong>. Renew to keep access.</span>
+            </div>
+          )}
+
+        </aside>
       </div>
 
       {/* ═══════════════════════════════════════════════

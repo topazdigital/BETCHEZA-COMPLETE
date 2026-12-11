@@ -37,6 +37,7 @@ import { AIMatchPrediction } from "@/components/ai/ai-match-prediction"
 import { AIMultiMarket } from "@/components/ai/ai-multi-market"
 import { AddTipForm } from "@/components/matches/add-tip-form"
 import { MatchFacts } from "@/components/matches/match-facts"
+import { BestBetCard } from "@/components/matches/best-bet-card"
 import { WinnerVote } from "@/components/matches/winner-vote"
 import { useAuth } from "@/contexts/auth-context"
 import { useMatches } from "@/lib/hooks/use-matches"
@@ -1206,9 +1207,9 @@ export default function MatchDetailPage({ params }: PageProps) {
   const sport = match.sport?.slug ?? 'soccer'
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="light-scope flex min-h-0 flex-1 bg-[#eef4ff]">
       {/* LEFT SIDEBAR — Lineups (lg+) */}
-      <aside className="hidden lg:block w-64 xl:w-72 shrink-0 border-r border-border">
+      <aside className="hidden">
         <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-3">
           <SidebarLineupsPanel
             lineups={lineups}
@@ -1229,490 +1230,137 @@ export default function MatchDetailPage({ params }: PageProps) {
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">
 
-        {/* ─── HERO CARD (compact, oddspedia-style) ─── */}
-        <div className="mb-3 overflow-hidden rounded-xl shadow-lg" style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)'
-        }}>
-          {/* League strip */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/10">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-base shrink-0" aria-hidden>{SPORT_EMOJI[sport] || '🏆'}</span>
-              <FlagIcon countryCode={match.league.countryCode} size="xs" className="shrink-0" title={match.league.country} />
-              {(() => {
-                const knownL = ALL_LEAGUES.find(l => l.id === match.league.id);
-                const leagueSlug = knownL?.slug
-                  || resolveLeagueSlug(match.league.slug || '')
-                  || slugify(match.league.name);
-                const sportSlug = match.sport?.slug || sport;
-                const href = knownL
-                  ? `/leagues/${leagueSlug}`
-                  : leagueSlug
-                  ? `/leagues/${leagueSlug}?sport=${sportSlug}`
-                  : null;
-                return href ? (
-                  <Link
-                    href={href}
-                    className="text-[11px] font-bold text-white/90 truncate hover:text-white hover:underline uppercase tracking-wider"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    {match.league.name}
-                  </Link>
-                ) : (
-                  <span className="text-[11px] font-bold text-white/90 truncate uppercase tracking-wider">{match.league.name}</span>
-                );
-              })()}
-              <span className="text-[10px] text-white/40 shrink-0 hidden sm:inline">• {match.league.country}</span>
-            </div>
-            <div className="flex items-center gap-1">
-              {isLive && !isHalftime && (
-                <div className="flex items-center gap-1 bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                  <span className="inline-block h-1 w-1 rounded-full bg-rose-400 animate-pulse" />
-                  LIVE {liveLabel !== 'LIVE' ? liveLabel : ''}
+        {/* ─── Banner + scoreboard (no hero image) ─── */}
+        <div className="mb-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          {/* Dark banner */}
+          <div
+            className="relative px-4 py-3.5 text-white"
+            style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100/85">
+                  <FlagIcon countryCode={match.league.countryCode} size="xs" className="shrink-0" title={match.league.country} />
+                  <span className="truncate">{match.league.name}</span>
+                  <span className="text-blue-200/50">– {match.league.country}</span>
                 </div>
-              )}
-              {isHalftime && (
-                <div className="flex items-center gap-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                  HT
-                </div>
-              )}
-              {match.status === 'scheduled' && (
-                <div className="flex items-center gap-1 bg-white/10 text-white/70 text-[10px] font-medium px-1.5 py-0.5 rounded-full">
-                  <Clock className="h-2.5 w-2.5" />
-                  {getDayLabel(match.kickoffTime, timezone)} {formatTime(match.kickoffTime, timezone)}
-                </div>
-              )}
-              {isPostponed && (
-                <div className="flex items-center gap-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                  <Clock className="h-2.5 w-2.5" /> POSTPONED
-                </div>
-              )}
-              {isFinished && (
-                <div className="flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="h-2.5 w-2.5" /> FT
-                </div>
-              )}
-              <button
-                onClick={toggleBookmark}
-                aria-label={savedMatch ? 'Remove bookmark' : 'Save this match'}
-                title={savedMatch ? 'Remove bookmark' : 'Save this match'}
-                className="ml-0.5 p-1 rounded-full hover:bg-white/10 transition-colors"
-              >
-                <Bookmark className={cn("h-3.5 w-3.5", savedMatch ? "fill-white text-white" : "text-white/50")} />
-              </button>
-              {notifyState !== 'unsupported' && (
-                <button
-                  onClick={toggleNotify}
-                  disabled={notifyState === 'loading'}
-                  aria-label={notifyState === 'subscribed' ? 'Turn off match alerts' : 'Get match alerts'}
-                  title={notifyState === 'subscribed' ? 'Turn off match alerts' : 'Get goal & kickoff alerts'}
-                  className="p-1 rounded-full hover:bg-white/10 transition-colors disabled:opacity-50"
-                >
-                  {notifyState === 'subscribed'
-                    ? <BellOff className="h-3.5 w-3.5 text-amber-400" />
-                    : <Bell className={cn("h-3.5 w-3.5", notifyState === 'loading' ? "text-white/30 animate-pulse" : "text-white/50")} />
-                  }
-                </button>
-              )}
-              <button
-                onClick={handleShare}
-                aria-label="Share this match"
-                title="Share this match"
-                className="p-1 rounded-full hover:bg-white/10 transition-colors"
-              >
-                <Share2 className="h-3.5 w-3.5 text-white/50" />
-              </button>
-              {shareToast && (
-                <span className="ml-1 text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 rounded-full px-1.5 py-0">
-                  {shareToast}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Teams + Score (compact) */}
-          <div className="px-3 py-2 md:px-4 md:py-3">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 md:gap-4">
-              {/* Home */}
-              <div className="flex flex-col items-center text-center">
-                <div className="mb-1">
-                  <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} size="sm" />
-                </div>
-                {match.homeTeam.espnTeamId ? (
-                  <Link
-                    href={teamHref(match.homeTeam.name, match.homeTeam.espnTeamId, (match.homeTeam as { sportTag?: string }).sportTag)}
-                    className="text-xs md:text-sm font-bold text-white line-clamp-2 hover:text-white/80 hover:underline"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    {match.homeTeam.name}
-                  </Link>
-                ) : (
-                  <p className="text-xs md:text-sm font-bold text-white line-clamp-2">{match.homeTeam.name}</p>
-                )}
-                {match.homeTeam.record && (
-                  <p className="mt-0.5 text-[9px] text-white/40">{match.homeTeam.record}</p>
-                )}
-                {match.homeTeam.form && (
-                  <div className="mt-0.5 flex gap-0.5 justify-center">
-                    {match.homeTeam.form.split('').slice(0, 5).map((r, i) => <FormBadge key={i} result={r} />)}
-                  </div>
-                )}
-                {(isLive || isFinished) && matchEvents.length > 0 && (
-                  <ScorersList events={matchEvents} side="home" />
-                )}
-              </div>
-
-              {/* Score / Time */}
-              <div className="flex flex-col items-center min-w-[70px] md:min-w-[90px]">
-                {isPostponed ? (
-                  <>
-                    <p className="text-xl md:text-2xl font-black text-amber-400 tracking-widest">PPD</p>
-                    <p className="mt-1 text-[10px] font-bold text-amber-400/70 uppercase">Postponed</p>
-                    <p className="mt-0.5 text-[9px] text-white/30">{formatDate(match.kickoffTime, timezone)}</p>
-                  </>
-                ) : (isLive || isFinished) ? (
-                  <>
-                    <div className="flex items-center gap-1 md:gap-2 tabular-nums">
-                      <span className="text-3xl md:text-4xl font-black text-white leading-none">
-                        {match.homeScore ?? 0}
-                      </span>
-                      <span className="text-lg md:text-2xl font-light text-white/30">:</span>
-                      <span className="text-3xl md:text-4xl font-black text-white leading-none">
-                        {match.awayScore ?? 0}
-                      </span>
-                    </div>
-                    {isLive && !isHalftime && (
-                      <div className="mt-1 flex items-center gap-1">
-                        <span className="inline-block h-1 w-1 rounded-full bg-rose-400 animate-pulse" />
-                        <span className="font-mono text-[10px] font-bold text-rose-400">
-                          {ticksByMinute ? `${liveMinute}'` : liveLabel}
-                        </span>
-                      </div>
-                    )}
-                    {isHalftime && <p className="mt-0.5 text-[10px] font-bold text-amber-400">HALF TIME</p>}
-                    {isFinished && (
-                      <>
-                        <p className="mt-0.5 text-[10px] text-white/40 font-medium">FULL TIME</p>
-                        <p className="mt-0 text-[9px] text-white/30">{formatDate(match.kickoffTime, timezone)}</p>
-                        {(match.roundName || match.legInfo) && (
-                          <p className="mt-1 text-[9px] font-semibold text-amber-400/80 bg-amber-400/10 rounded-full px-2 py-0.5">
-                            {match.roundName && match.legInfo ? `${match.roundName} · ${match.legInfo}` : match.roundName || match.legInfo}
-                          </p>
-                        )}
-                        {match.aggregateScore && (
-                          <p className="mt-0.5 text-[9px] text-white/40">Agg: {match.aggregateScore.home}–{match.aggregateScore.away}</p>
-                        )}
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p className="text-xl md:text-3xl font-bold text-white tabular-nums">
-                      {formatTime(match.kickoffTime, timezone)}
-                    </p>
-                    <p className="mt-1 text-[10px] text-white/40">
-                      {getDayLabel(match.kickoffTime, timezone)}
-                    </p>
-                    {(match.roundName || match.legInfo) && (
-                      <p className="mt-1 text-[9px] font-semibold text-amber-400/80 bg-amber-400/10 rounded-full px-2 py-0.5">
-                        {match.roundName && match.legInfo ? `${match.roundName} · ${match.legInfo}` : match.roundName || match.legInfo}
-                      </p>
-                    )}
-                    <div className="mt-2 text-xl text-white/20 font-light">vs</div>
-                  </>
-                )}
-              </div>
-
-              {/* Away */}
-              <div className="flex flex-col items-center text-center">
-                <div className="mb-1">
-                  <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} size="sm" />
-                </div>
-                {match.awayTeam.espnTeamId ? (
-                  <Link
-                    href={teamHref(match.awayTeam.name, match.awayTeam.espnTeamId, (match.awayTeam as { sportTag?: string }).sportTag)}
-                    className="text-xs md:text-sm font-bold text-white line-clamp-2 hover:text-white/80 hover:underline"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    {match.awayTeam.name}
-                  </Link>
-                ) : (
-                  <p className="text-xs md:text-sm font-bold text-white line-clamp-2">{match.awayTeam.name}</p>
-                )}
-                {match.awayTeam.record && (
-                  <p className="mt-0.5 text-[9px] text-white/40">{match.awayTeam.record}</p>
-                )}
-                {match.awayTeam.form && (
-                  <div className="mt-0.5 flex gap-0.5 justify-center">
-                    {match.awayTeam.form.split('').slice(0, 5).map((r, i) => <FormBadge key={i} result={r} />)}
-                  </div>
-                )}
-                {(isLive || isFinished) && matchEvents.length > 0 && (
-                  <ScorersList events={matchEvents} side="away" />
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Compact hero timeline — shows for live/finished games with events */}
-          {(isLive || isFinished) && matchEvents.length > 0 && (
-            <HeroTimeline events={matchEvents} />
-          )}
-
-          {/* Odds bar — only shown when we have real bookmaker odds */}
-          {match.odds && hasRealOdds && (
-            <div className="px-3 pb-3">
-              <div className="rounded-lg bg-white/5 border border-white/10 p-2.5">
-                <div className="grid grid-cols-3 gap-2 mb-2">
-                  <OddsButton
-                    label="1"
-                    sublabel={match.homeTeam.name.split(' ')[0]}
-                    value={match.odds.home}
-                    disabled={isFinished || isPostponed}
-                    selected={!(isFinished || isPostponed) && isSelected(match.id, 'h2h', match.homeTeam.name)}
-                    onClick={() => addSelection({
-                      matchId: match.id,
-                      matchName: `${match.homeTeam.name} vs ${match.awayTeam.name}`,
-                      marketKey: 'h2h',
-                      marketName: 'Match Winner',
-                      outcomeName: match.homeTeam.name,
-                      price: match.odds.home,
-                      matchSlug: matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name),
-                    })}
-                  />
-                  {match.odds.draw !== undefined ? (
-                    <OddsButton
-                      label="X"
-                      sublabel="Draw"
-                      value={match.odds.draw}
-                      disabled={isFinished || isPostponed}
-                      selected={!(isFinished || isPostponed) && isSelected(match.id, 'h2h', 'Draw')}
-                      onClick={() => addSelection({
-                        matchId: match.id,
-                        matchName: `${match.homeTeam.name} vs ${match.awayTeam.name}`,
-                        marketKey: 'h2h',
-                        marketName: 'Match Winner',
-                        outcomeName: 'Draw',
-                        price: match.odds.draw!,
-                        matchSlug: matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name),
-                      })}
-                    />
-                  ) : <div />}
-                  <OddsButton
-                    label="2"
-                    sublabel={match.awayTeam.name.split(' ')[0]}
-                    value={match.odds.away}
-                    disabled={isFinished || isPostponed}
-                    selected={!(isFinished || isPostponed) && isSelected(match.id, 'h2h', match.awayTeam.name)}
-                    onClick={() => addSelection({
-                      matchId: match.id,
-                      matchName: `${match.homeTeam.name} vs ${match.awayTeam.name}`,
-                      marketKey: 'h2h',
-                      marketName: 'Match Winner',
-                      outcomeName: match.awayTeam.name,
-                      price: match.odds.away,
-                      matchSlug: matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name),
-                    })}
-                  />
-                </div>
-                <OddsProbBar home={match.odds.home} draw={match.odds.draw} away={match.odds.away} />
-                <div className="flex items-center justify-between mt-1.5">
-                  <p className="text-[9px] text-white/30">
-                    {`Odds • ${match.odds.bookmaker || 'Market'}`}
-                  </p>
-                  {!(isFinished || isPostponed) && (
-                    <button
-                      onClick={() => openTipWithPrefill('h2h', { name: match.homeTeam.name, price: match.odds!.home })}
-                      className="flex items-center gap-1 text-[9px] text-amber-400/70 hover:text-amber-400 transition-colors font-medium"
-                    >
-                      <Pencil className="h-2.5 w-2.5" />
-                      Share tip
+                <h1 className="mt-1 text-xl font-black leading-tight md:text-2xl">
+                  {match.homeTeam.name.trim()} <span className="font-medium text-white/40">vs</span> {match.awayTeam.name.trim()}
+                </h1>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                  {isLive && !isHalftime && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/25 px-2 py-0.5 text-rose-200">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" /> LIVE {liveLabel !== 'LIVE' ? liveLabel : ''}
+                    </span>
+                  )}
+                  {isHalftime && <span className="rounded-full bg-amber-500/25 px-2 py-0.5 text-amber-200">HT</span>}
+                  {isFinished && <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-emerald-200">FULL TIME</span>}
+                  {isPostponed && <span className="rounded-full bg-amber-500/25 px-2 py-0.5 text-amber-200">POSTPONED</span>}
+                  <button onClick={toggleBookmark} aria-label="Bookmark" className="rounded-full p-1 hover:bg-white/10">
+                    <Bookmark className={cn('h-3.5 w-3.5', savedMatch ? 'fill-white text-white' : 'text-white/60')} />
+                  </button>
+                  {notifyState !== 'unsupported' && (
+                    <button onClick={toggleNotify} aria-label="Match alerts" className="rounded-full p-1 hover:bg-white/10 disabled:opacity-50" disabled={notifyState === 'loading'}>
+                      {notifyState === 'subscribed'
+                        ? <BellOff className="h-3.5 w-3.5 text-amber-300" />
+                        : <Bell className="h-3.5 w-3.5 text-white/60" />}
                     </button>
                   )}
+                  <button onClick={handleShare} aria-label="Share" className="rounded-full p-1 hover:bg-white/10">
+                    <Share2 className="h-3.5 w-3.5 text-white/60" />
+                  </button>
+                  {shareToast && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200">{shareToast}</span>}
                 </div>
               </div>
-            </div>
-          )}
-
-          {(lineups?.home || lineups?.away) && (
-            <div className="px-3 pb-3">
-              <div className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                <button
-                  className="flex w-full items-center justify-between mb-1"
-                  onClick={() => setShowMobileLineups(v => !v)}
-                >
-                  <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/80">
-                    <Shirt className="h-3 w-3 text-white/60" />
-                    Lineups & Formation
-                  </h3>
-                  <ChevronDown className={cn("h-3.5 w-3.5 text-white/40 transition-transform", showMobileLineups && "rotate-180")} />
-                </button>
-                {showMobileLineups && (
-                  <div className="space-y-2 mt-2">
-                    {[
-                      { roster: lineups.home, team: match.homeTeam, dotColor: 'bg-rose-400' },
-                      { roster: lineups.away, team: match.awayTeam, dotColor: 'bg-sky-400' },
-                    ].map(({ roster, team, dotColor }) => roster ? (
-                      <div key={team.name} className="rounded-md border border-white/10 bg-white/5 overflow-hidden">
-                        <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-white/10">
-                          <div className={cn("h-2 w-2 rounded-full shrink-0", dotColor)} />
-                          <TeamLogo teamName={team.name} logoUrl={team.logo} size="xs" />
-                          <span className="text-[11px] font-bold text-white/90 truncate flex-1">{team.name}</span>
-                          {roster.formation && (
-                            <span className="text-[9px] text-white/50 shrink-0 bg-white/10 px-1.5 py-0.5 rounded-full">{roster.formation}</span>
-                          )}
-                        </div>
-                        <div className="p-1.5 space-y-px">
-                          {(roster.starting || []).slice(0, 11).map((p, i) => (
-                            <div key={i} className="flex items-center gap-1.5 py-0.5 px-0.5">
-                              <span className="w-4 text-center text-[9px] font-mono text-white/30 shrink-0">{p.jersey || (i + 1)}</span>
-                              <span className="text-[10px] text-white/80 truncate flex-1">{p.name}</span>
-                              {p.position && <span className="text-[8px] font-semibold text-white/40 uppercase shrink-0">{p.position.slice(0, 3)}</span>}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null)}
-                  </div>
-                )}
+              <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} size="lg" />
+                <span className="text-[11px] font-black uppercase text-white/40">vs</span>
+                <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} size="lg" />
               </div>
             </div>
-          )}
+          </div>
 
-          {(bookmakerOdds.length > 0 || (match.markets && match.markets.length > 0)) && (
-            <div className="px-3 pb-3 hidden md:block lg:hidden">
-              <div className="rounded-lg border border-white/10 bg-white/5 p-2.5">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/80">
-                    <TrendingUp className="h-3 w-3 text-white/60" />
-                    Betting Markets
-                  </h3>
-                  {isFinished
-                    ? <span className="text-[9px] text-rose-400/70 font-semibold">Match finished</span>
-                    : <span className="text-[9px] text-white/30">Tap to add to slip</span>
-                  }
-                </div>
-                {/* 1X2 odds hero row */}
-                {match.odds && (
-                  <div className="mb-2">
-                    <p className="mb-1 text-[9px] uppercase tracking-wider text-white/40 font-semibold">Match Result (1X2)</p>
-                    <div className={cn('grid gap-1.5', match.odds.draw !== undefined ? 'grid-cols-3' : 'grid-cols-2')}>
-                      {[
-                        { label: '1', sublabel: match.homeTeam.name.split(' ')[0], value: match.odds.home, outcome: match.homeTeam.name },
-                        ...(match.odds.draw !== undefined ? [{ label: 'X', sublabel: 'Draw', value: match.odds.draw, outcome: 'Draw' }] : []),
-                        { label: '2', sublabel: match.awayTeam.name.split(' ')[0], value: match.odds.away, outcome: match.awayTeam.name },
-                      ].map((o) => {
-                        const sel = !(isFinished || isPostponed) && isSelected(match.id, 'h2h', o.outcome)
-                        return (
-                          <button
-                            key={o.label}
-                            disabled={isFinished || isPostponed}
-                            onClick={isFinished ? undefined : () => addSelection({
-                              matchId: match.id,
-                              matchName: `${match.homeTeam.name} vs ${match.awayTeam.name}`,
-                              marketKey: 'h2h',
-                              marketName: 'Match Result',
-                              outcomeName: o.outcome,
-                              price: o.value,
-                              matchSlug: matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name),
-                            })}
-                            className={cn(
-                              'flex flex-col items-center rounded-lg border py-2 px-1 transition-all',
-                              isFinished
-                                ? 'cursor-default opacity-50'
-                                : 'active:scale-95',
-                              sel
-                                ? 'bg-primary/20 border-primary text-primary'
-                                : 'bg-white/8 border-white/15 text-white hover:bg-white/15',
-                            )}
-                          >
-                            <span className="text-[9px] text-white/50 leading-none truncate w-full text-center">{o.sublabel}</span>
-                            <span className={cn('text-sm font-black tabular-nums mt-0.5', sel ? 'text-primary' : 'text-white')}>{o.value.toFixed(2)}</span>
-                            <span className={cn('text-[8px] font-bold', sel ? 'text-primary/70' : 'text-white/30')}>{o.label}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-                {/* Show priority markets first, then fill the compact preview to five. */}
-                {match.markets && match.markets.length > 0 && (() => {
-                  const HERO_PRIORITY = ['totals', 'spreads', 'btts', 'double_chance', 'draw_no_bet', 'asian_handicap', 'h2h_1h', 'totals_1h']
-                  const heroMarkets = [
-                    ...HERO_PRIORITY
-                    .map(k => match.markets!.find(m => m.key === k))
-                    .filter((m): m is NonNullable<typeof m> => !!m && m.outcomes.length > 0),
-                    ...match.markets.filter(m =>
-                      !HERO_PRIORITY.includes(m.key) && m.outcomes.length > 0,
-                    ),
-                  ].slice(0, 5)
-                  if (heroMarkets.length === 0) return null
-                  return (
-                    <div className="space-y-1.5">
-                      {heroMarkets.map((mkt) => (
-                        <div key={mkt.key}>
-                          <p className="mb-1 text-[9px] uppercase tracking-wider text-white/40 font-semibold">{mkt.name}</p>
-                          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(mkt.outcomes.length, 3)}, minmax(0,1fr))` }}>
-                            {mkt.outcomes.slice(0, 3).map((o, oi) => {
-                              const sel = !(isFinished || isPostponed) && isSelected(match.id, mkt.key, o.name)
-                              return (
-                                <button
-                                  key={oi}
-                                  disabled={isFinished || isPostponed}
-                                  onClick={isFinished ? undefined : () => addSelection({
-                                    matchId: match.id,
-                                    matchName: `${match.homeTeam.name} vs ${match.awayTeam.name}`,
-                                    marketKey: mkt.key,
-                                    marketName: mkt.name,
-                                    outcomeName: o.name,
-                                    price: o.price,
-                                    matchSlug: matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name),
-                                  })}
-                                  className={cn(
-                                    'flex flex-col items-center rounded-md border py-1.5 px-1 text-center transition-all',
-                                    isFinished ? 'cursor-default opacity-50' : 'active:scale-95',
-                                    sel
-                                      ? 'bg-primary/20 border-primary text-primary'
-                                      : 'bg-white/8 border-white/10 text-white hover:bg-white/15',
-                                  )}
-                                >
-                                  <span className="text-[9px] leading-tight text-white/50 truncate w-full text-center">{o.name}</span>
-                                  <span className={cn('text-xs font-black tabular-nums mt-0.5', sel ? 'text-primary' : 'text-white')}>{o.price.toFixed(2)}</span>
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                })()}
-                {/* "See all" link → Odds tab */}
-                <button
-                  onClick={() => setActiveTab('odds')}
-                  className="mt-2.5 w-full text-center text-[10px] font-semibold text-white/40 hover:text-white/70 transition-colors"
-                >
-                  All {match.markets?.length ?? 0} markets & bookmaker comparison →
-                </button>
-              </div>
+          {/* White scoreboard card */}
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 sm:px-5 sm:py-4">
+            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+              <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} size="md" />
+              <span className="w-full truncate text-[13px] font-bold text-[#0b1e46]">{match.homeTeam.name.trim()}</span>
+              {match.homeTeam.record && <span className="text-[10px] text-slate-400">{match.homeTeam.record}</span>}
             </div>
-          )}
 
-          {/* Venue strip */}
-          {(match.venue || match.broadcasts?.length || match.attendance) && (
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 pb-3 text-[10px] text-white/40">
-              {match.venue && (
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-2.5 w-2.5" />{match.venue}{match.venueCity ? `, ${match.venueCity}` : ''}
+            <div className="flex min-w-[116px] flex-col items-center text-center">
+              {isLive || isFinished ? (
+                <>
+                  <span className="font-mono text-2xl font-black leading-none text-[#0b1e46] sm:text-3xl">
+                    {match.homeScore ?? 0} – {match.awayScore ?? 0}
+                  </span>
+                  <span className="mt-1 text-[10px] font-bold uppercase text-slate-500">
+                    {isFinished ? 'Full Time' : liveLabel}
+                  </span>
+                  <span className="mt-0.5 text-[10px] text-slate-400">{formatDate(match.kickoffTime, timezone)}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-[11px] font-semibold text-slate-500">{formatDate(match.kickoffTime, timezone)}</span>
+                  <span className="text-xl font-black tabular-nums leading-tight text-[#0b1e46] sm:text-2xl">
+                    {formatTime(match.kickoffTime, timezone)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-400">{getDayLabel(match.kickoffTime, timezone)}</span>
+                </>
+              )}
+              {(match.venue || match.venueCity) && (
+                <span className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
+                  <MapPin className="h-2.5 w-2.5" />
+                  <span className="max-w-[140px] truncate">{[match.venue, match.venueCity].filter(Boolean).join(', ')}</span>
                 </span>
               )}
-              {match.attendance ? <span>👥 {match.attendance.toLocaleString()}</span> : null}
-              {match.broadcasts && match.broadcasts.length > 0 && (
-                <span className="flex items-center gap-1">
-                  <Tv className="h-2.5 w-2.5" />{match.broadcasts.slice(0, 3).join(', ')}
+              {(match.roundName || match.legInfo) && (
+                <span className="mt-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-bold text-amber-700">
+                  {match.roundName && match.legInfo ? `${match.roundName} · ${match.legInfo}` : match.roundName || match.legInfo}
                 </span>
               )}
             </div>
+
+            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+              <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} size="md" />
+              <span className="w-full truncate text-[13px] font-bold text-[#0b1e46]">{match.awayTeam.name.trim()}</span>
+              {match.awayTeam.record && <span className="text-[10px] text-slate-400">{match.awayTeam.record}</span>}
+            </div>
+          </div>
+
+          {/* Form strip */}
+          {(match.homeTeam.form || match.awayTeam.form) && (
+            <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2">
+              <div className="flex items-center gap-1">
+                <span className="mr-1 text-[10px] font-semibold uppercase text-slate-400">Form</span>
+                {match.homeTeam.form?.split('').slice(0, 5).map((r, i) => (
+                  <span key={`h${i}`} className={cn('flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white',
+                    r.toUpperCase() === 'W' ? 'bg-emerald-500' : r.toUpperCase() === 'D' ? 'bg-amber-500' : 'bg-rose-500')}>{r.toUpperCase()}</span>
+                ))}
+              </div>
+              <div className="flex items-center gap-1">
+                {match.awayTeam.form?.split('').slice(0, 5).map((r, i) => (
+                  <span key={`a${i}`} className={cn('flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white',
+                    r.toUpperCase() === 'W' ? 'bg-emerald-500' : r.toUpperCase() === 'D' ? 'bg-amber-500' : 'bg-rose-500')}>{r.toUpperCase()}</span>
+                ))}
+              </div>
+            </div>
           )}
+        </div>
+
+        {/* ─── AI Best Bet ─── */}
+        <div className="mb-3">
+          <BestBetCard
+            homeTeam={match.homeTeam.name}
+            awayTeam={match.awayTeam.name}
+            homeForm={match.homeTeam.form}
+            awayForm={match.awayTeam.form}
+            sport={sport}
+            status={match.status}
+            odds={match.odds || null}
+            markets={match.markets || null}
+            tipsHref="#tips"
+          />
         </div>
 
         {/* ─── SPORT-SPECIFIC SCORE BREAKDOWN ───
@@ -1761,26 +1409,29 @@ export default function MatchDetailPage({ params }: PageProps) {
 
         {/* ─── TABS — 5 tabs: Tips | Match | Analysis | Table | News ─── */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="w-full h-8 flex gap-0.5 bg-muted/60 p-0.5 rounded-lg mb-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <TabsTrigger value="tips" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md relative data-[state=active]:bg-amber-500 data-[state=active]:text-amber-950 data-[state=active]:shadow">
+          <TabsList className="mb-2 flex h-9 w-full gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <TabsTrigger value="overview" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
+              Match Preview
+              {isLive && <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />}
+            </TabsTrigger>
+            <TabsTrigger value="stats" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
+              Statistics
+            </TabsTrigger>
+            <TabsTrigger value="standings" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
+              Head to Head
+            </TabsTrigger>
+            <TabsTrigger value="tips" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
               Tips
               {tips.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-white/30 data-[state=active]:bg-amber-950/20 px-1 text-[8px] font-black leading-3">{tips.length}</span>
+                <span className="ml-0.5 rounded-full bg-slate-200 px-1 text-[8px] font-black leading-3 text-slate-700">{tips.length}</span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="overview" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md relative data-[state=active]:shadow">
-              Match
-              {isLive && <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />}
-            </TabsTrigger>
-            <TabsTrigger value="odds" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md data-[state=active]:shadow">
+            <TabsTrigger value="odds" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
               Odds
             </TabsTrigger>
-            <TabsTrigger value="stats" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md relative data-[state=active]:shadow">
-              Analysis
-              {hasTeamStats && isLive && <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />}
+            <TabsTrigger value="news" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
+              News
             </TabsTrigger>
-            <TabsTrigger value="standings" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md data-[state=active]:shadow">Table</TabsTrigger>
-            <TabsTrigger value="news" className="flex-none min-w-0 flex-1 px-1 py-0 h-full text-[10px] md:text-xs font-bold rounded-md data-[state=active]:shadow">News</TabsTrigger>
           </TabsList>
 
           {/* ══ OVERVIEW ══ */}
@@ -2049,7 +1700,7 @@ export default function MatchDetailPage({ params }: PageProps) {
           </TabsContent>
 
           {/* ══ TIPS ══ */}
-          <TabsContent value="tips" className="mt-0 space-y-4">
+          <TabsContent value="tips" id="tips" className="mt-0 space-y-4">
             {/* Top "Add a Tip" CTA inside the Tips tab — hidden for finished matches */}
             {!(isFinished || isPostponed) ? (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">

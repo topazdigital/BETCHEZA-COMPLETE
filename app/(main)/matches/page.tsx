@@ -229,7 +229,7 @@ export default async function MatchesPage() {
   try {
     const result = await Promise.race([
       getAllMatches(),
-      new Promise<null>(res => setTimeout(() => res(null), 4000)),
+      new Promise<null>(res => setTimeout(() => res(null), 400)),
     ]);
     if (result && result.length > 0) {
       // Shape UnifiedMatch → Match (only the fields the client needs)

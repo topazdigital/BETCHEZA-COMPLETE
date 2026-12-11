@@ -23,6 +23,7 @@ import {
 import { TeamLogo } from '@/components/ui/team-logo';
 import { FlagIcon } from '@/components/ui/flag-icon';
 import { matchToSlug } from '@/lib/utils/match-url';
+import { getBestPick } from '@/lib/predictions/best-pick';
 import { CaptchaChallenge, type CaptchaChallengeHandle } from '@/components/auth/captcha-challenge';
 import type { Match } from '@/lib/hooks/use-matches';
 
@@ -56,10 +57,16 @@ export function LatestTipsCard({ matches }: { matches: Match[] }) {
             const href = isTest
               ? '/matches'
               : `/matches/${matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name)}`;
-            const home = match.odds?.home ?? 0;
-            const away = match.odds?.away ?? 0;
-            const pickHome = home > 0 && home <= away;
-            const odds = pickHome ? home : away;
+            const pick = getBestPick(
+              match.odds,
+              match.homeTeam.name,
+              match.awayTeam.name,
+              match.markets,
+              match.homeTeam.form,
+              match.awayTeam.form,
+              match.sport?.slug,
+            );
+            const odds = pick?.price ?? Math.min(match.odds?.home ?? 0, match.odds?.away ?? 0);
             return (
               <li key={match.id} className="flex items-center gap-2.5 py-2 first:pt-0 last:pb-0">
                 <span className="w-3 shrink-0 text-[11px] font-semibold text-slate-400">{index + 1}</span>
@@ -84,14 +91,25 @@ export function LatestTipsCard({ matches }: { matches: Match[] }) {
                     {match.homeTeam.name} vs {match.awayTeam.name}
                   </p>
                   <p className="truncate text-[11px] leading-tight text-slate-500">
-                    Our Tip: {(pickHome ? match.homeTeam.name : match.awayTeam.name)} to Win
+                    {pick ? (
+                      <>
+                        <span className="font-bold text-[#1d4ed8]">{pick.market}</span>
+                        {' · '}
+                        <span className="font-semibold text-[#0b1e46]">{pick.label}</span>
+                      </>
+                    ) : (
+                      'Tip loading…'
+                    )}
                   </p>
                 </Link>
                 <span className="shrink-0 rounded-md bg-[#cfddfb] px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-[#1d4ed8]">
                   {odds > 0 ? odds.toFixed(2) : '—'}
                 </span>
-                <span className="shrink-0 rounded-md bg-[#22c55e] px-3 py-1 text-[10px] font-extrabold text-white">
-                  WIN
+                <span
+                  className="shrink-0 rounded-md bg-[#22c55e] px-2.5 py-1 text-[10px] font-extrabold text-white"
+                  title="Model confidence"
+                >
+                  {pick ? `${pick.confidence}%` : '—'}
                 </span>
               </li>
             );

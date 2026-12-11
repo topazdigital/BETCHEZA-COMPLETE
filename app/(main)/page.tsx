@@ -13,7 +13,7 @@ export default async function HomePage() {
     // return immediately and let client-side SWR hydrate the page.
     const homePromise = GET();
     const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('ssr-timeout')), 800),
+      setTimeout(() => reject(new Error('ssr-timeout')), 400),
     );
     const res = await Promise.race([homePromise, timeoutPromise]);
     initialHomeData = await res.json();
