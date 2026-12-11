@@ -7,9 +7,10 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Radio,
   Sparkles,
   Trophy,
-  Users,
+  Zap,
 } from 'lucide-react';
 import type { Match } from '@/lib/hooks/use-matches';
 
@@ -29,6 +30,8 @@ interface HomeHeroProps {
 
 const SLIDE_MS = 6500;
 
+const DOTS = 4;
+
 export function HomeHero({
   stats,
   isAuthenticated,
@@ -40,7 +43,7 @@ export function HomeHero({
   const timer = useRef<number | null>(null);
 
   const go = useCallback((next: number) => {
-    setIndex(((next % 4) + 4) % 4);
+    setIndex(((next % DOTS) + DOTS) % DOTS);
   }, []);
 
   useEffect(() => {
@@ -51,285 +54,320 @@ export function HomeHero({
     };
   }, [index, paused, go]);
 
-  const slides = [
-    {
-      key: 'strategy',
-      label: 'The 7-day plan',
-      title: (
-        <>
-          Turn 1,000 KSh
-          <br />
-          into{' '}
-          <Link
-            href="/strategy"
-            className="text-amber-300 underline decoration-amber-400/60 decoration-2 underline-offset-4 transition hover:text-amber-200"
-          >
-            165,000 KSh
-          </Link>
-          <br />
-          in 7 Days!
-        </>
-      ),
-      highlightHref: '/strategy',
-      text: (
-        <>
-          Get Expert Betting Tips, Analysis &amp; Winning Strategies
-          <br className="hidden sm:block" /> from{' '}
-          <span className="font-bold text-amber-300">Betcheza!</span>
-        </>
-      ),
-      primary: { label: "View Today's Tips", href: '/tips' },
-      secondary: { label: 'See the 7-Day Plan', href: '/strategy' },
-      image: '/images/hero-phone.jpg',
-      imageAlt: 'Betcheza fan holding a phone in a blue stadium',
-      overlay:
-        'bg-[linear-gradient(90deg,#071a3f_0%,rgba(7,26,63,0.92)_30%,rgba(10,37,86,0.35)_55%,rgba(13,48,116,0)_78%)]',
-      lockup: true,
-    },
-    {
-      key: 'live',
-      label: 'Live now',
-      title: (
-        <>
-          Every match.
-          <br />
-          Every minute.
-          <br />
-          <span className="text-amber-300">Live tips.</span>
-        </>
-      ),
-      text: (
-        <>
-          Follow live scores and get sharp picks while the game is still open.
-          <br className="hidden sm:block" /> Never miss a kickoff again.
-        </>
-      ),
-      primary: { label: 'Go Live', href: '/live' },
-      secondary: { label: 'Today\'s Matches', href: '/matches' },
-      image: '/images/hero-fan.jpg',
-      imageAlt: 'Betcheza fans watching a live match',
-      overlay:
-        'bg-[linear-gradient(90deg,#071a3f_0%,rgba(7,26,63,0.94)_32%,rgba(12,42,96,0.45)_62%,rgba(13,48,116,0)_85%)]',
-      lockup: false,
-      stat: `${stats.live} live now`,
-    },
-    {
-      key: 'competitions',
-      label: 'Win cash',
-      title: (
-        <>
-          Compete.
-          <br />
-          Climb the board.
-          <br />
-          <span className="text-amber-300">Win real cash.</span>
-        </>
-      ),
-      text: (
-        <>
-          Join weekly competitions and tipster challenges.
-          <br className="hidden sm:block" /> Top the leaderboard and take the prize.
-        </>
-      ),
-      primary: { label: 'Join a Competition', href: '/competitions' },
-      secondary: { label: 'View Leaderboard', href: '/leaderboard' },
-      image: null,
-      imageAlt: '',
-      overlay: 'bg-[linear-gradient(110deg,#071a3f_0%,#0f2f6e_55%,#1d4ed8_100%)]',
-      lockup: false,
-      icon: Trophy,
-    },
-    {
-      key: 'ai',
-      label: 'AI Predictor',
-      title: (
-        <>
-          Let AI pick
-          <br />
-          your next
-          <br />
-          <span className="text-amber-300">winning bet.</span>
-        </>
-      ),
-      text: (
-        <>
-          Form, head-to-head, injuries and odds — analysed in seconds.
-          <br className="hidden sm:block" /> Smart picks, clear reasons.
-        </>
-      ),
-      primary: { label: 'Try AI Predictor', href: '/predictor' },
-      secondary: { label: 'How It Works', href: '/how-it-works' },
-      image: '/images/ai-robot.jpg',
-      imageAlt: 'Betcheza AI Predictor robot',
-      overlay:
-        'bg-[linear-gradient(90deg,#071a3f_0%,rgba(7,26,63,0.95)_38%,rgba(10,37,86,0.5)_65%,rgba(13,48,116,0.1)_90%)]',
-      lockup: false,
-    },
-  ];
-
-  const active = slides[index];
+  const controls = (
+    <div className="mt-4 flex items-center gap-2.5">
+      <div className="flex items-center gap-1.5">
+        {Array.from({ length: DOTS }).map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-label={`Show slide ${i + 1}`}
+            aria-current={i === index}
+            onClick={() => go(i)}
+            className={`h-1.5 rounded-full transition-all ${
+              i === index ? 'w-7 bg-amber-400' : 'w-3 bg-white/35 hover:bg-white/60'
+            }`}
+          />
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-label="Previous slide"
+        onClick={() => go(index - 1)}
+        className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 hover:bg-white/15 hover:text-white"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        aria-label="Next slide"
+        onClick={() => go(index + 1)}
+        className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 hover:bg-white/15 hover:text-white"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
 
   return (
     <section
       aria-label="Betcheza highlights"
-      className="relative isolate overflow-hidden bg-[#06122c]"
+      className="relative isolate h-[340px] w-full overflow-hidden bg-[#06122c] sm:h-[320px] lg:h-[300px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Backgrounds */}
-      {slides.map((slide, i) =>
-        slide.image ? (
+      {/* ---------------- Slide 1: the 7-day plan ---------------- */}
+      {index === 0 && (
+        <>
           <Image
-            key={slide.key}
-            src={slide.image}
-            alt={slide.imageAlt}
+            src="/images/hero-phone.jpg"
+            alt="Betcheza fan holding a phone in a blue stadium"
             fill
-            priority={i === 0}
+            priority
             sizes="100vw"
-            className={`object-cover object-[right_center] transition-opacity duration-700 ${
-              i === index ? 'opacity-100' : 'opacity-0'
-            }`}
+            className="object-cover object-[right_center]"
           />
-        ) : null
-      )}
-      <div aria-hidden="true" className={`absolute inset-0 ${active.overlay}`} />
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(0deg,#081a3d_0%,rgba(8,26,61,0)_100%)]"
-      />
-      <div aria-hidden="true" className="absolute inset-0 bg-[#071a3f]/45 sm:hidden" />
-
-      <div className="relative mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:min-h-[352px] lg:grid-cols-[1.15fr_.85fr] lg:px-4 lg:py-12">
-        <div key={active.key} className="hero-slide">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-100">
-              <Sparkles className="h-3 w-3 text-amber-300" />
-              {active.label}
-            </span>
-            {'stat' in active && active.stat && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-500/90 px-2 py-1 text-[10px] font-bold text-white">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                {active.stat}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(90deg,#071a3f_0%,rgba(7,26,63,0.93)_34%,rgba(10,37,86,0.35)_60%,rgba(13,48,116,0)_80%)]"
+          />
+          <div className="relative mx-auto flex h-full max-w-7xl items-center px-4 sm:px-6">
+            <div className="hero-slide w-full">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-100">
+                <Sparkles className="h-3 w-3 text-amber-300" />
+                The 7-day plan
               </span>
-            )}
-            {isAuthenticated && welcomeName && (
-              <span className="text-xs font-semibold text-blue-200/90">
-                Hi, {welcomeName}
-              </span>
-            )}
-          </div>
-
-          <h1
-            id="home-hero-title"
-            className="max-w-xl text-balance text-[2rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.75rem] lg:text-[3.1rem]"
-          >
-            {active.title}
-          </h1>
-
-          {active.key === 'strategy' && (
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 220 16"
-              className="mt-2 h-4 w-52 text-amber-400"
-              fill="none"
-            >
-              <path d="M3 11C45 4 120 2 217 8" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
-            </svg>
-          )}
-
-          <p className="mt-3 max-w-lg text-[13px] font-medium leading-snug text-blue-50 sm:text-[15px]">
-            {active.text}
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link
-              href={active.primary.href}
-              className="group inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-amber-400 px-5 text-sm font-extrabold text-[#08183b] shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
-            >
-              {active.primary.label}
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
-            <Link
-              href={active.secondary.href}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
-            >
-              {active.secondary.label}
-            </Link>
-            {!isAuthenticated && (
-              <button
-                type="button"
-                onClick={onRegister}
-                className="inline-flex h-10 items-center gap-1.5 px-1 text-sm font-semibold text-blue-100 hover:text-white"
-              >
-                <Users className="h-4 w-4" />
-                Join free
-              </button>
-            )}
-          </div>
-
-          {/* Controls */}
-          <div className="mt-6 flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              {slides.map((s, i) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  aria-label={`Show slide ${i + 1}: ${s.label}`}
-                  aria-current={i === index}
-                  onClick={() => go(i)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    i === index ? 'w-7 bg-amber-400' : 'w-3 bg-white/35 hover:bg-white/60'
-                  }`}
-                />
-              ))}
+              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+                Turn 1,000 KSh
+                <br />
+                into{' '}
+                <Link
+                  href="/strategy"
+                  className="text-amber-300 underline decoration-amber-400/60 decoration-2 underline-offset-4 transition hover:text-amber-200"
+                >
+                  165,000 KSh
+                </Link>{' '}
+                in 7 Days!
+              </h1>
+              <p className="mt-2 line-clamp-2 max-w-md text-[12px] font-medium leading-snug text-blue-100 sm:text-[13px]">
+                Get expert betting tips, analysis and winning strategies from{' '}
+                <span className="font-bold text-amber-300">Betcheza!</span>
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/tips"
+                  className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-400 px-4 text-[13px] font-extrabold text-[#08183b] shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
+                >
+                  View Today&apos;s Tips
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+                <Link
+                  href="/strategy"
+                  className="inline-flex h-9 items-center rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                >
+                  See the 7-Day Plan
+                </Link>
+              </div>
+              {controls}
             </div>
-            <button
-              type="button"
-              aria-label="Previous slide"
-              onClick={() => go(index - 1)}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 hover:bg-white/15 hover:text-white"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next slide"
-              onClick={() => go(index + 1)}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/25 text-white/80 hover:bg-white/15 hover:text-white"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
 
-        {/* Right column */}
-        <div className="relative hidden items-center justify-end lg:flex">
-          {active.lockup ? (
             <Link
               href="/strategy"
               aria-label="See the 7-day strategy"
-              className="group relative rotate-[-4deg] rounded-2xl border border-white/25 bg-white/10 px-6 py-4 text-right shadow-2xl backdrop-blur-md transition hover:bg-white/15"
+              className="absolute right-6 top-6 hidden rotate-[-4deg] rounded-2xl border border-white/25 bg-white/10 px-5 py-3 text-right shadow-2xl backdrop-blur-md transition hover:bg-white/15 lg:block"
             >
-              <p className="text-3xl font-black italic leading-none tracking-tight text-white drop-shadow">
+              <p className="text-2xl font-black italic leading-none text-white">
                 Bet Smart
                 <span className="mt-1 block text-amber-300">Win Big!</span>
               </p>
-              <span className="mt-2 ml-auto block h-1 w-20 rounded-full bg-amber-400" />
-              <Sparkles className="absolute -right-2 -top-2 h-5 w-5 text-amber-300" />
+              <span className="mt-2 ml-auto block h-1 w-16 rounded-full bg-amber-400" />
             </Link>
-          ) : 'icon' in active && active.icon ? (
-            <active.icon className="h-28 w-28 text-amber-400 drop-shadow-[0_0_24px_rgba(251,191,36,0.45)]" />
-          ) : (
-            <div className="rounded-2xl border border-white/15 bg-white/5 px-5 py-4 text-right backdrop-blur-sm">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-200">
-                Betcheza
+          </div>
+        </>
+      )}
+
+      {/* ---------------- Slide 2: live action ---------------- */}
+      {index === 1 && (
+        <>
+          <Image
+            src="/images/hero-fan.jpg"
+            alt="Betcheza fan watching a live match"
+            fill
+            sizes="100vw"
+            className="object-cover object-[72%_center]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[linear-gradient(100deg,#071a3f_0%,rgba(7,26,63,0.95)_38%,rgba(120,20,30,0.35)_70%,rgba(13,48,116,0.1)_100%)]"
+          />
+          <div className="relative mx-auto flex h-full max-w-7xl items-center px-4 sm:px-6">
+            <div className="hero-slide w-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-red-100">
+                  <Radio className="h-3 w-3 text-red-300" />
+                  Live now
+                </span>
+                {stats.live > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                    {stats.live} live
+                  </span>
+                )}
+              </div>
+              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+                Every match. Every minute.
+                <br />
+                <span className="text-red-300">Live tips.</span>
+              </h1>
+              <p className="mt-2 line-clamp-2 max-w-md text-[12px] font-medium leading-snug text-blue-100 sm:text-[13px]">
+                Follow live scores and get sharp picks while the game is still open.
               </p>
-              <p className="mt-1 text-xl font-black text-white">Bet Smart</p>
-              <p className="text-xl font-black text-amber-300">Win Big!</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/live"
+                  className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-500 px-4 text-[13px] font-extrabold text-white shadow-lg shadow-red-900/30 transition hover:bg-red-600"
+                >
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+                  Go Live
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+                <Link
+                  href="/matches"
+                  className="inline-flex h-9 items-center rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                >
+                  Today&apos;s Matches
+                </Link>
+              </div>
+              {controls}
             </div>
-          )}
-        </div>
-      </div>
+
+            {/* Unique live score chip */}
+            <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 rounded-2xl border border-red-400/30 bg-[#0b1e46]/80 px-4 py-3 text-right shadow-2xl backdrop-blur-md lg:block">
+              <p className="flex items-center justify-end gap-1.5 text-[10px] font-bold uppercase tracking-widest text-red-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
+                Live scores
+              </p>
+              <p className="mt-1 text-2xl font-black text-white">
+                {stats.live} <span className="text-sm font-semibold text-blue-200">games</span>
+              </p>
+              <p className="text-[11px] text-blue-200/80">{stats.today} matches today</p>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ---------------- Slide 3: competitions (unique gold layout) ---------------- */}
+      {index === 2 && (
+        <>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_18%_120%,rgba(251,191,36,0.35),transparent_45%),radial-gradient(circle_at_85%_-20%,rgba(37,99,235,0.6),transparent_50%),linear-gradient(110deg,#071a3f_0%,#0f2f6e_60%,#1d4ed8_100%)]"
+          />
+          <div className="relative mx-auto flex h-full max-w-7xl items-center px-4 sm:px-6">
+            <div className="hero-slide flex w-full items-center gap-5">
+              <div className="hidden shrink-0 items-center justify-center rounded-2xl border border-amber-300/30 bg-amber-400/10 p-4 lg:flex">
+                <Trophy className="h-16 w-16 text-amber-300 drop-shadow-[0_0_20px_rgba(251,191,36,0.5)]" />
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200">
+                  <Trophy className="h-3 w-3" />
+                  Win cash
+                </span>
+                <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+                  Compete. Climb the board.
+                  <br />
+                  <span className="text-amber-300">Win real cash.</span>
+                </h1>
+                <p className="mt-2 line-clamp-2 max-w-md text-[12px] font-medium leading-snug text-blue-100 sm:text-[13px]">
+                  Join weekly competitions and tipster challenges — up to KES 50,000 in prizes.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/competitions"
+                    className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-400 px-4 text-[13px] font-extrabold text-[#08183b] shadow-lg shadow-amber-500/20 transition hover:bg-amber-300"
+                  >
+                    Join a Competition
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                  <Link
+                    href="/leaderboard"
+                    className="inline-flex h-9 items-center rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                  >
+                    View Leaderboard
+                  </Link>
+                </div>
+                {controls}
+              </div>
+            </div>
+            <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-2xl border border-amber-300/30 bg-[#0b1e46]/60 px-5 py-4 text-center backdrop-blur-md lg:flex">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                Prize pool
+              </span>
+              <span className="text-2xl font-black text-amber-300">KES 50K</span>
+              <span className="text-[10px] text-blue-200/80">Weekly winners</span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ---------------- Slide 4: AI predictor ---------------- */}
+      {index === 3 && (
+        <>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(34,211,238,0.28),transparent_45%),linear-gradient(100deg,#05122b_0%,#0b2450_55%,#12336f_100%)]"
+          />
+          <Image
+            src="/images/ai-robot.jpg"
+            alt="Betcheza AI Predictor robot"
+            width={300}
+            height={300}
+            className="absolute -right-6 bottom-0 hidden h-[92%] w-auto object-contain opacity-90 [mask-image:linear-gradient(90deg,transparent,#000_30%)] lg:block"
+          />
+          <div className="relative mx-auto flex h-full max-w-7xl items-center px-4 sm:px-6">
+            <div className="hero-slide w-full">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/40 bg-cyan-400/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-200">
+                <Zap className="h-3 w-3" />
+                AI Predictor
+              </span>
+              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+                Let AI pick your next
+                <br />
+                <span className="text-cyan-300">winning bet.</span>
+              </h1>
+              <p className="mt-2 line-clamp-2 max-w-md text-[12px] font-medium leading-snug text-blue-100 sm:text-[13px]">
+                Form, head-to-head, injuries and odds — analysed in seconds.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/predictor"
+                  className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#22d3ee] px-4 text-[13px] font-extrabold text-[#05122b] shadow-lg shadow-cyan-900/30 transition hover:bg-cyan-300"
+                >
+                  Try AI Predictor
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+                <Link
+                  href="/how-it-works"
+                  className="inline-flex h-9 items-center rounded-lg border border-white/25 bg-white/10 px-3.5 text-[13px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                >
+                  How It Works
+                </Link>
+              </div>
+              {controls}
+            </div>
+
+            <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 rounded-2xl border border-cyan-300/25 bg-[#0b1e46]/70 px-4 py-3 backdrop-blur-md lg:block">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-cyan-200">
+                AI confidence
+              </p>
+              <div className="mt-1.5 h-1.5 w-32 overflow-hidden rounded-full bg-white/15">
+                <div className="h-full w-[87%] rounded-full bg-cyan-300" />
+              </div>
+              <p className="mt-1 text-right text-[11px] font-bold text-cyan-200">87%</p>
+            </div>
+          </div>
+        </>
+      )}
+
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-12 bg-[linear-gradient(0deg,#081a3d_0%,rgba(8,26,61,0)_100%)]"
+      />
+
+      {!isAuthenticated && (
+        <button
+          type="button"
+          onClick={onRegister}
+          className="absolute bottom-3 right-4 hidden text-[11px] font-semibold text-blue-200/80 hover:text-white sm:block"
+        >
+          New here? Join free →
+        </button>
+      )}
+      {isAuthenticated && welcomeName && (
+        <span className="absolute bottom-3 right-4 hidden text-[11px] font-semibold text-blue-200/80 sm:block">
+          Hi, {welcomeName}
+        </span>
+      )}
     </section>
   );
 }
