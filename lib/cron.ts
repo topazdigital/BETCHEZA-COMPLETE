@@ -2,13 +2,14 @@
 // instrumentation.ts on boot). Polls every 5 minutes and triggers our
 // internal cron endpoints.
 //
-// Jackpot auto-sync runs every 60 minutes — checks all bookmakers for newly
+// Jackpot auto-sync runs every 15 minutes — checks all bookmakers for newly
 // published jackpots and adds them automatically without wiping live rounds.
 // Daily strategy auto-posts at 9:00 AM EAT (06:00 UTC) every day.
 
 const TICK_MS = 5 * 60_000; // 5 min base tick
-const JACKPOT_SYNC_EVERY_N_TICKS = 12;           // 12 × 5min = 60min
+const JACKPOT_SYNC_EVERY_N_TICKS = 3;            // 3 × 5min = 15min — new pools appear fast
 const COMPETITION_SETTLE_EVERY_N_TICKS = 12;      // every 60min
+const JACKPOT_SETTLE_EVERY_N_TICKS = 6;           // 6 × 5min = 30min
 const COMPETITION_RULE_CHECK_EVERY_N_TICKS = 12;  // every 60min
 const CRON_FETCH_TIMEOUT_MS = 25_000;             // 25s max per cron HTTP call
 
@@ -81,6 +82,26 @@ async function runJackpotSync(): Promise<void> {
     }
   } catch (e) {
     console.warn('[cron] jackpot-sync error', e instanceof Error ? e.message : e);
+  }
+}
+
+async function runJackpotSettle(): Promise<void> {
+  try {
+    const r = await fetch(`${getBaseUrl()}/api/cron/jackpot-settle`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CRON_FETCH_TIMEOUT_MS),
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET || 'betcheza-cron-2024'}` },
+    });
+    if (!r.ok) {
+      console.warn('[cron] jackpot-settle failed:', r.status);
+    } else {
+      const data = await r.json() as { filled?: number; settled?: number; waiting?: number };
+      if ((data.filled ?? 0) > 0 || (data.settled ?? 0) > 0) {
+        console.log(`[cron] jackpot-settle: filled=${data.filled} settled=${data.settled} waiting=${data.waiting}`);
+      }
+    }
+  } catch (e) {
+    console.warn('[cron] jackpot-settle error', e instanceof Error ? e.message : e);
   }
 }
 
@@ -308,6 +329,10 @@ async function tick(): Promise<void> {
     void runJackpotSync();
   }
 
+  if (state.tickCount % JACKPOT_SETTLE_EVERY_N_TICKS === 0) {
+    void runJackpotSettle();
+  }
+
   if (state.tickCount % COMPETITION_SETTLE_EVERY_N_TICKS === 0) {
     void runCompetitionSettle();
   }
@@ -342,6 +367,7 @@ export function startCron(): void {
 
   setTimeout(() => { void runMatchReminders(); }, 120_000);   // 2 min
   setTimeout(() => { void runJackpotSync(); }, 180_000);       // 3 min
+  setTimeout(() => { void runJackpotSettle(); }, 360_000);     // 6 min
   setTimeout(() => { void runFakeActivity(); }, 90_000);       // 90 s — seed initial feed posts
   setTimeout(() => { void runSettleTips(); }, 300_000);        // 5 min — clear any stale pending tips on startup
   setTimeout(() => { void runChallengeStatusSync(); }, 150_000); // 2.5 min — sync challenge match_status from API
@@ -370,5 +396,5 @@ export function startCron(): void {
 
   state.timer = setInterval(() => { void tick(); }, TICK_MS);
 
-  console.log('[cron] started — match-reminders (5 min), live-scores (5 min), challenge-status-sync (5 min), fake-activity (15 min), fake-votes (30 min), settle-tips (30 min), jackpot-sync (60 min), daily-strategy + tip-of-the-day (9am EAT)');
+  console.log('[cron] started — match-reminders (5 min), live-scores (5 min), challenge-status-sync (5 min), fake-activity (15 min), fake-votes (30 min), settle-tips (30 min), jackpot-sync (15 min), jackpot-settle (30 min), daily-strategy + tip-of-the-day (9am EAT)');
 }

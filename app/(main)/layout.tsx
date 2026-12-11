@@ -24,6 +24,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useAuthModal } from "@/contexts/auth-modal-context"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { BottomNav } from "@/components/layout/bottom-nav"
+import { Footer } from "@/components/layout/footer"
 import { WhatsAppMarkIcon } from "@/components/home/whatsapp-community-cta"
 
 const WHATSAPP_GROUP_URL =
@@ -355,6 +356,8 @@ function MainLayout({ children }: { children: React.ReactNode }) {
         </a>
         <NotificationBell />
       </div>
+
+      <Footer />
 
       <BottomNav />
       <CookieBanner />

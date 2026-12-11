@@ -86,16 +86,8 @@ const MobileBannerStrip = dynamic(
   () => import('@/components/home/sidebar-banners').then(m => ({ default: m.MobileBannerStrip })),
   { ssr: false }
 );
-const BetWinnersInFeed = dynamic(
-  () => import('@/components/ads/affiliate-banner').then(m => ({ default: m.BetWinnersInFeed })),
-  { ssr: false }
-);
 const AdsterraNativeBanner = dynamic(
   () => import('@/components/ads/adsterra-native-banner').then(m => ({ default: m.AdsterraNativeBanner })),
-  { ssr: false }
-);
-const BetWinnersLeaderboard = dynamic(
-  () => import('@/components/ads/affiliate-banner').then(m => ({ default: m.BetWinnersLeaderboard })),
   { ssr: false }
 );
 

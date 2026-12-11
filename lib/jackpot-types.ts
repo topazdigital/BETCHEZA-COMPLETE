@@ -51,4 +51,6 @@ export interface Jackpot {
   aiAnalysis?: string; seoTitle?: string; seoDescription?: string;
   /** Populated when status === 'settled' */
   result?: JackpotResult;
+  /** Where the fixture list came from, e.g. "aggregator:sportpesa-megajackpot-prediction" */
+  source?: string;
 }

@@ -74,6 +74,40 @@ function resultForScore(homeScore: number, awayScore: number): '1' | 'X' | '2' {
 }
 
 /**
+ * Fill the final score and result on active jackpot games as their matches
+ * finish. The jackpot stays active until every game is resolved; this only
+ * records what is already known so the card shows real progress.
+ */
+export function fillResolvedGameResults(matches: UnifiedMatch[]): number {
+  if (matches.length === 0) return 0;
+
+  let updated = 0;
+  for (const jackpot of getActiveJackpots()) {
+    let changed = false;
+    const games = jackpot.games.map(game => {
+      if (game.result) return game;
+      const finished = findFinishedMatch(game, matches);
+      if (!finished) return game;
+      changed = true;
+      const homeScore = finished.homeScore as number;
+      const awayScore = finished.awayScore as number;
+      return {
+        ...game,
+        result: resultForScore(homeScore, awayScore),
+        homeScore,
+        awayScore,
+      };
+    });
+
+    if (!changed) continue;
+    updateJackpot(jackpot.id, { games });
+    updated++;
+  }
+
+  return updated;
+}
+
+/**
  * Settles active jackpots only after every game has a confirmed final score.
  *
  * A jackpot is intentionally left active when even one fixture cannot be

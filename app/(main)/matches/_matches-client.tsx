@@ -16,7 +16,6 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { SportsFilter } from '@/components/sports/sports-filter';
 import { BestBetsPanel } from '@/components/home/best-bets-panel';
-import { BetWinnersInFeed } from '@/components/ads/affiliate-banner';
 import { MatchCardNew } from '@/components/matches/match-card-new';
 import { MatchRowLight } from '@/components/matches/match-row-light';
 import { FlagIcon } from '@/components/ui/flag-icon';

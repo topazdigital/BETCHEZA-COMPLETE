@@ -47,7 +47,14 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const jackpot = createJackpot(body);
+    let jackpot = createJackpot(body);
+
+    // A posted jackpot must show picks straight away — predict it here.
+    if (jackpot.games.length > 0 && !jackpot.games.some(g => g.aiPrediction || g.prediction)) {
+      const { predictJackpotRecord } = await import('@/lib/jackpot-predict');
+      jackpot = (await predictJackpotRecord(jackpot)) || jackpot;
+    }
+
     return NextResponse.json({ jackpot }, { status: 201 });
   } catch (e) {
     console.error('[api/jackpot] POST error:', e);
@@ -60,8 +67,15 @@ export async function PUT(req: NextRequest) {
     const body = await req.json();
     const { id, ...patch } = body;
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-    const updated = updateJackpot(id, patch);
+    let updated = updateJackpot(id, patch);
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    // New or replaced fixture lists get picks on save, unless picks were sent.
+    if (Array.isArray(patch.games) && updated.games.length > 0 && !updated.games.some(g => g.aiPrediction || g.prediction)) {
+      const { predictJackpotRecord } = await import('@/lib/jackpot-predict');
+      updated = (await predictJackpotRecord(updated)) || updated;
+    }
+
     return NextResponse.json({ jackpot: updated });
   } catch (e) {
     console.error('[api/jackpot] PUT error:', e);

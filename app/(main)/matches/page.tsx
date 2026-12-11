@@ -251,7 +251,9 @@ export default async function MatchesPage() {
         tipsCount: 0,
         source: m.source,
         venue: m.venue,
-      }));
+      // Cap the SSR payload: the client re-fetches the full list with SWR.
+      // Serialising every fixture made /matches HTML ~1.4 MB.
+      })).slice(0, 40);
     }
   } catch {
     // Fallback: client will fetch on mount
