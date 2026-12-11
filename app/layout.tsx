@@ -950,7 +950,7 @@ export default function RootLayout({
         <ServiceWorkerRegister />
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

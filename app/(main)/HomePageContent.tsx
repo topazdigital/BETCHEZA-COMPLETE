@@ -15,15 +15,27 @@ import {
   Shield,
   ShieldCheck,
   Medal,
+  CalendarDays,
 } from 'lucide-react';
 const BetchezaBackBanner = dynamic(
   () => import('@/components/home/betcheza-back-banner').then(m => ({ default: m.BetchezaBackBanner })),
   { ssr: false }
 );
-const SportsFilter = dynamic(
-  () => import('@/components/sports/sports-filter').then(m => ({ default: m.SportsFilter })),
-  { ssr: false, loading: () => <div className="h-8 rounded-md bg-muted/50 animate-pulse" /> }
-);
+import { SportsFilter } from '@/components/sports/sports-filter';
+import {
+  HomeTopMatchesCard,
+  HomeTopTipstersCard,
+  CompetitionsCard,
+} from '@/components/home/home-top-cards';
+import {
+  LatestTipsCard,
+  AiPredictorCard,
+  ExploreMoreBanner,
+  SportsStatsCard,
+  TopCompetitionsCard,
+  StayUpdatedCard,
+} from '@/components/home/home-mockup-sections';
+import type { CompetitionItem } from '@/components/home/home-mockup-sections';
 import { TeamLogo } from '@/components/ui/team-logo';
 const MatchCardNew = dynamic(
   () => import('@/components/matches/match-card-new').then(m => ({ default: m.MatchCardNew })),
@@ -32,6 +44,7 @@ const MatchCardNew = dynamic(
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useMatches, useLiveMatches, useMatchStats } from '@/lib/hooks/use-matches';
+import type { Match } from '@/lib/hooks/use-matches';
 import { cn } from '@/lib/utils';
 import { MyTipsPanel, useFavoritedTips } from '@/components/home/favorited-tips-panel';
 import { useAuthModal } from '@/contexts/auth-modal-context';
@@ -124,6 +137,56 @@ interface TipsterOfWeekData {
 }
 
 const homeFetcher = (url: string) => fetch(url).then((r) => r.json());
+
+// Test fixtures: shown only when no real matches arrive, so the matches area
+// can be checked visually. Remove TEST_MATCHES to hide them.
+const TEST_MATCHES: Match[] = [
+  {
+    id: 'test-1',
+    sportId: 1,
+    leagueId: 9022,
+    homeTeam: { id: 101, name: 'Gor Mahia', shortName: 'GOR' },
+    awayTeam: { id: 102, name: 'AFC Leopards', shortName: 'AFC' },
+    kickoffTime: new Date(Date.now() + 2 * 60 * 60 * 1000),
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+    league: { id: 9022, name: 'Test Match', country: 'Kenya', countryCode: 'KE', tier: 1 },
+    sport: { id: 1, name: 'Football', slug: 'football', icon: '\u26bd' },
+    odds: { home: 2.1, draw: 3.2, away: 3.4 },
+    tipsCount: 0,
+  },
+  {
+    id: 'test-2',
+    sportId: 1,
+    leagueId: 9022,
+    homeTeam: { id: 103, name: 'Tusker FC', shortName: 'TUS' },
+    awayTeam: { id: 104, name: 'Bandari FC', shortName: 'BAN' },
+    kickoffTime: new Date(Date.now() + 4 * 60 * 60 * 1000),
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+    league: { id: 9022, name: 'Test Match', country: 'Kenya', countryCode: 'KE', tier: 1 },
+    sport: { id: 1, name: 'Football', slug: 'football', icon: '\u26bd' },
+    odds: { home: 1.85, draw: 3.1, away: 4.2 },
+    tipsCount: 0,
+  },
+  {
+    id: 'test-3',
+    sportId: 2,
+    leagueId: 9022,
+    homeTeam: { id: 105, name: 'Kenya Police', shortName: 'KPL' },
+    awayTeam: { id: 106, name: 'KCB', shortName: 'KCB' },
+    kickoffTime: new Date(Date.now() + 6 * 60 * 60 * 1000),
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+    league: { id: 9022, name: 'Test Match', country: 'Kenya', countryCode: 'KE', tier: 1 },
+    sport: { id: 1, name: 'Football', slug: 'football', icon: '\u26bd' },
+    odds: { home: 2.45, draw: 2.95, away: 2.8 },
+    tipsCount: 0,
+  },
+];
 
 export default function HomePageContent({ initialHomeData }: { initialHomeData?: Record<string, unknown> | null }) {
   const [selectedSportId, setSelectedSportId] = useState<number | null>(null);
@@ -244,583 +307,83 @@ export default function HomePageContent({ initialHomeData }: { initialHomeData?:
     });
     return groups;
   }, [upcomingMatches]);
+  const competitionLeagues = useMemo<CompetitionItem[]>(() => {
+    const seen = new Map<number, CompetitionItem>();
+    for (const m of matches) {
+      if (!m.league || seen.has(m.league.id)) continue;
+      seen.set(m.league.id, {
+        id: m.league.id,
+        name: m.league.name,
+        country: m.league.country,
+        countryCode: m.league.countryCode,
+        slug: m.league.slug,
+      });
+      if (seen.size >= 4) break;
+    }
+    return [...seen.values()];
+  }, [matches]);
+
+  const isTestData = todayMatches.length === 0 && upcomingMatches.length === 0;
+  const cardMatches = todayMatches.length > 0 ? todayMatches : upcomingMatches.length > 0 ? upcomingMatches : TEST_MATCHES;
+  const tipSource = cardMatches.length > 0 ? cardMatches : TEST_MATCHES;
 
   return (
-    <div className="overflow-hidden">
-        {/* "We're back" announcement — animated, dismissable per session */}
-        <BetchezaBackBanner />
-        <HomeHero
-          liveMatches={liveMatches}
-          featuredMatches={upcomingMatches.slice(0, 3)}
-          isLoading={isLoading}
-          stats={stats}
-          isAuthenticated={isAuthenticated}
-          welcomeName={user?.displayName || user?.username}
-          onRegister={() => openAuthModal('register')}
-        />
+    <div className="min-h-screen bg-[#081a3d] pb-10">
+      <HomeHero
+        liveMatches={liveMatches}
+        featuredMatches={upcomingMatches.slice(0, 3)}
+        isLoading={isLoading}
+        stats={stats}
+        isAuthenticated={isAuthenticated}
+        welcomeName={user?.displayName || user?.username}
+        onRegister={() => openAuthModal('register')}
+      />
 
-        <div className="px-4">
-          <StrategyPromo />
-        </div>
-
-        {/* Sports Filter */}
-        <section className="border-b border-border bg-card/50 px-4 py-2">
-          <SportsFilter 
+      {/* Sport filter bar */}
+      <div className="mx-auto mt-3 flex w-full max-w-7xl items-center gap-2 px-3 sm:px-4">
+        <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0d2149] p-1.5">
+          <SportsFilter
             selectedSportId={selectedSportId}
             onSelectSport={setSelectedSportId}
             matchCounts={matchCounts}
+            dark
           />
-        </section>
+        </div>
+        <Link
+          href="/tips"
+          className="hidden shrink-0 items-center gap-2 rounded-xl bg-[#1d4ed8] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#1e40af] md:flex"
+        >
+          <CalendarDays className="h-4 w-4" />
+          Today&apos;s Tips
+        </Link>
+      </div>
 
-        {/* 3-column content area: [Left: Live+Tips] [Center: Main] [Right: Best Bets] */}
-      <div className="flex min-h-0">
-
-        {/* LEFT PANEL — Live Now + Favorited Tips (lg+) */}
-        <aside className="hidden lg:block w-64 xl:w-72 shrink-0 border-r border-border">
-          <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-3 space-y-3">
-            {/* Live Now compact list */}
-            <LiveSidePanel liveMatches={liveMatches} upcomingMatches={upcomingMatches} />
-            {/* My Tips — logged-in user's recent tips */}
-            <MyTipsPanel />
-            {/* Favorited Tips */}
-            {isIdle && <FavoritedTipsPanel />}
-            {/* Promotional banners */}
-            {isIdle && <SidebarBanners />}
+      <div className="mx-auto mt-4 w-full max-w-7xl space-y-4 px-3 sm:px-4">
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <HomeTopMatchesCard matches={cardMatches} isLoading={isLoading} isTest={isTestData} />
           </div>
-        </aside>
-
-        {/* CENTER — main content */}
-        <div className="flex-1 min-w-0 overflow-hidden px-4 py-3">
-          {isLoading && matches.length === 0 ? (
-            <div className="space-y-2">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="rounded-xl border border-border bg-card/60 p-3 animate-pulse">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className="h-3 w-20 rounded bg-muted" />
-                        <div className="h-3 w-14 rounded bg-muted/60" />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="h-6 w-6 rounded-full bg-muted" />
-                          <div className="h-4 w-24 rounded bg-muted" />
-                        </div>
-                        <div className="h-5 w-8 rounded bg-muted/60" />
-                        <div className="flex items-center gap-2">
-                          <div className="h-4 w-24 rounded bg-muted" />
-                          <div className="h-6 w-6 rounded-full bg-muted" />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <div className="h-8 w-12 rounded bg-muted/60" />
-                      <div className="h-8 w-12 rounded bg-muted/60" />
-                      <div className="h-8 w-12 rounded bg-muted/60" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <>
-              {/* Mobile-only: Live section (hidden on lg+ since it's in the left panel) */}
-              <section className="mb-4 lg:hidden">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className={cn(
-                        'absolute inline-flex h-full w-full rounded-full opacity-75',
-                        liveMatches.length > 0 ? 'animate-ping bg-live' : 'bg-muted-foreground/40',
-                      )}></span>
-                      <span className={cn(
-                        'relative inline-flex h-2.5 w-2.5 rounded-full',
-                        liveMatches.length > 0 ? 'bg-live' : 'bg-muted-foreground/60',
-                      )}></span>
-                    </span>
-                    <h2 className="text-lg font-bold text-foreground">Live Now</h2>
-                    <Badge variant={liveMatches.length > 0 ? 'destructive' : 'secondary'} className="h-5 px-1.5 text-[10px]">
-                      {liveMatches.length}
-                    </Badge>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
-                    <Link href="/matches?status=live">
-                      View all
-                      <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-                {liveMatches.length > 0 ? (
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {liveMatches.slice(0, 6).map((m) => (
-                      <MatchCardNew key={m.id} match={m} variant="compact" showLeague={true} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-border bg-card/40 px-3 py-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground">No live games right now.</span>{' '}
-                        Refreshing every 10s — meanwhile, here are the next kickoffs.
-                      </p>
-                      <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
-                        <Link href="/matches?status=scheduled">
-                          See schedule
-                          <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                        </Link>
-                      </Button>
-                    </div>
-                    {upcomingMatches.length > 0 && (
-                      <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {upcomingMatches.slice(0, 6).map((m) => {
-                          const t = new Date(m.kickoffTime);
-                          const time = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                          const isMatchToday = t.toDateString() === new Date().toDateString();
-                          const day = isMatchToday
-                            ? null
-                            : t.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-                          return (
-                            <Link
-                              key={m.id}
-                              href={`/matches/${matchToSlug(m.id, m.homeTeam.name, m.awayTeam.name)}`}
-                              className="group flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 transition-colors hover:border-primary/50"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 truncate">
-                                  <TeamLogo teamName={m.homeTeam.name} logoUrl={m.homeTeam.logo} sportSlug={m.sport?.slug} size="xs" />
-                                  <span className="truncate text-[11px] font-medium text-foreground group-hover:text-primary">
-                                    {m.homeTeam.name}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 truncate mt-0.5">
-                                  <TeamLogo teamName={m.awayTeam.name} logoUrl={m.awayTeam.logo} sportSlug={m.sport?.slug} size="xs" />
-                                  <span className="truncate text-[11px] font-medium text-foreground group-hover:text-primary">
-                                    {m.awayTeam.name}
-                                  </span>
-                                </div>
-                                <p className="truncate text-[9px] text-muted-foreground mt-0.5">
-                                  {m.league?.name || m.sport?.name}
-                                </p>
-                              </div>
-                              <div className="shrink-0 text-right">
-                                <p className="text-[11px] font-semibold text-foreground">{time}</p>
-                                {day && <p className="text-[9px] text-muted-foreground">{day}</p>}
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              {/* Promotional banner strip — mobile only; sidebars handle desktop */}
-              {isIdle && (
-                <div className="mb-4 lg:hidden">
-                  <MobileBannerStrip />
-                </div>
-              )}
-
-              {/* BetWinners affiliate banner — in-feed */}
-              <div className="mb-4">
-                <BetWinnersInFeed />
-              </div>
-
-              {/* My Tips + Favorited Tips — mobile only; on lg+ they live in the left sidebar */}
-              <div className="mb-4 lg:hidden space-y-3">
-                <MyTipsPanel />
-                {isIdle && <FavoritedTipsPanel />}
-              </div>
-
-              {/* Tipster of the Week spotlight */}
-              {totwData?.tipster && (
-                <section className="mb-4">
-                  <Link
-                    href={tipsterHref(totwData.tipster.username, totwData.tipster.username)}
-                    className="group block rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-500/10 via-yellow-400/5 to-transparent p-3 transition-all hover:border-amber-400/60 hover:shadow-md"
-                  >
-                    {/* Header row */}
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Medal className="h-4 w-4 text-amber-500" />
-                        <span className="text-xs font-bold uppercase tracking-wide text-amber-600">
-                          {totwData.isWeekly ? 'Tipster of the Week' : 'Top Performer'}
-                        </span>
-                        {/* Always show "This Week" chip so users know these stats are weekly */}
-                        <span className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0 text-[9px] font-bold text-amber-600 border border-amber-400/30">
-                          This Week
-                        </span>
-                        {totwData.performanceVerified && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[9px] font-bold text-emerald-600">
-                            <ShieldCheck className="h-2.5 w-2.5" />
-                            Verified
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-muted-foreground group-hover:text-primary">
-                        View profile →
-                      </span>
-                    </div>
-
-                    {/* Tipster row */}
-                    <div className="flex items-center gap-3">
-                      {/* Avatar */}
-                      <div className="relative shrink-0">
-                        <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/40 bg-amber-500 text-lg font-bold text-white shadow-sm">
-                          {totwData.tipster.avatar ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={totwData.tipster.avatar} alt="" className="h-full w-full object-cover" fetchPriority="high" loading="eager" />
-                          ) : (
-                            (totwData.tipster.displayName || totwData.tipster.username).charAt(0).toUpperCase()
-                          )}
-                        </div>
-                        <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 shadow">
-                          <Trophy className="h-3 w-3 text-white" />
-                        </div>
-                      </div>
-
-                      {/* Info + stats */}
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-1">
-                          <span className="truncate text-sm font-bold text-foreground group-hover:text-amber-600">
-                            {totwData.tipster.displayName}
-                          </span>
-                          {totwData.tipster.isPro && (
-                            <span className="shrink-0 rounded bg-amber-500 px-1 py-0 text-[8px] font-bold text-white">PRO</span>
-                          )}
-                        </div>
-
-                        {/* This-week stats pills — clearly labelled */}
-                        <div className="flex flex-wrap gap-1.5">
-                          <div className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-center">
-                            <span className="text-xs font-bold text-emerald-600">
-                              {totwData.weeklyWinRate ?? totwData.tipster.winRate}%
-                            </span>
-                            <span className="ml-1 text-[9px] text-muted-foreground uppercase">Win</span>
-                          </div>
-                          <div className="rounded-md bg-primary/10 px-2 py-0.5">
-                            <span className="text-xs font-bold text-primary">
-                              {(totwData.tipster.roi ?? 0) >= 0 ? '+' : ''}{totwData.tipster.roi ?? 0}%
-                            </span>
-                            <span className="ml-1 text-[9px] text-muted-foreground uppercase">ROI</span>
-                          </div>
-                          <div className="rounded-md bg-muted px-2 py-0.5">
-                            <span className="text-xs font-bold text-foreground">
-                              {totwData.weeklyWon}W / {totwData.weeklyLost}L
-                            </span>
-                            <span className="ml-1 text-[9px] text-amber-600 font-semibold uppercase">
-                              This week
-                            </span>
-                          </div>
-                          {totwData.tipster.streak > 1 && (
-                            <div className="flex items-center gap-0.5 rounded-md bg-warning/10 px-2 py-0.5">
-                              <Flame className="h-3 w-3 text-warning" />
-                              <span className="text-xs font-bold text-warning">{totwData.tipster.streak}</span>
-                              <span className="ml-0.5 text-[9px] text-muted-foreground uppercase">Streak</span>
-                            </div>
-                          )}
-                        </div>
-                        {/* Subtle all-time context so users know profile page has different (all-time) numbers */}
-                        {(totwData.tipster as { allTimeWinRate?: number }).allTimeWinRate != null && (
-                          <p className="mt-1.5 text-[9px] text-muted-foreground">
-                            All-time: {(totwData.tipster as { allTimeWinRate?: number }).allTimeWinRate}% win ·{' '}
-                            {((totwData.tipster as { allTimeRoi?: number }).allTimeRoi ?? 0) >= 0 ? '+' : ''}
-                            {(totwData.tipster as { allTimeRoi?: number }).allTimeRoi}% ROI
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                </section>
-              )}
-
-              {/* BetWinners affiliate leaderboard banner */}
-              <div className="mb-4">
-                <BetWinnersLeaderboard />
-              </div>
-
-              {/* Top Tipsters */}
-              <section className="mb-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-warning" />
-                    <h2 className="text-lg font-bold text-foreground">Top Tipsters</h2>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
-                    <Link href="/leaderboard">
-                      Leaderboard
-                      <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-                {topTipsters.length > 0 ? (
-                  <div
-                    className={cn(
-                      // Mobile: 2-col grid (no horizontal scroll, cards stack neatly)
-                      // md: 3-col, xl: 4-col (accounts for left + right sidebars)
-                      'grid grid-cols-2 gap-3',
-                      'md:grid-cols-3 xl:grid-cols-4',
-                    )}
-                  >
-                    {topTipsters.map((tipster, index) => {
-                      const initial = (tipster.displayName || tipster.username || '?').charAt(0).toUpperCase();
-                      return (
-                        <Link
-                          key={tipster.id}
-                          href={tipsterHref(tipster.username || tipster.displayName, tipster.username || tipster.id)}
-                          className="group rounded-xl border border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg"
-                        >
-                          <div className="mb-2.5 flex items-center gap-2.5">
-                            <div className="relative shrink-0">
-                              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary text-base font-bold text-primary-foreground">
-                                {(tipster as { avatar?: string | null }).avatar ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={(tipster as { avatar?: string | null }).avatar!} alt="" className="h-full w-full object-cover" fetchPriority={index === 0 ? "high" : "auto"} loading="eager" />
-                                ) : initial}
-                              </div>
-                              {index < 3 && (
-                                <div className={cn(
-                                  'absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold',
-                                  index === 0 && 'bg-yellow-500 text-yellow-950',
-                                  index === 1 && 'bg-gray-300 text-gray-700',
-                                  index === 2 && 'bg-amber-700 text-amber-100',
-                                )}>
-                                  #{index + 1}
-                                </div>
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1 truncate">
-                                <span className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
-                                  {tipster.displayName || tipster.username}
-                                </span>
-                                {(tipster as { performanceVerified?: boolean }).performanceVerified && (
-                                  <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-500" />
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                <span>{tipster.totalTips} tips</span>
-                                {tipster.streak > 0 && (
-                                  <span className="flex items-center gap-0.5 text-success">
-                                    <Flame className="h-2.5 w-2.5" />
-                                    {tipster.streak}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 text-center">
-                            <div className="rounded-lg bg-success/10 py-1">
-                              <div className="text-base font-bold text-success">{tipster.winRate}%</div>
-                              <div className="text-[9px] uppercase tracking-wide text-muted-foreground">Win Rate</div>
-                            </div>
-                            <div className="rounded-lg bg-primary/10 py-1">
-                              <div className="text-base font-bold text-primary">{(tipster.roi ?? 0) >= 0 ? '+' : ''}{tipster.roi ?? 0}%</div>
-                              <div className="text-[9px] uppercase tracking-wide text-muted-foreground">ROI</div>
-                            </div>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-border bg-card/40 p-5 text-center">
-                    <Users className="mx-auto h-8 w-8 text-muted-foreground" />
-                    <p className="mt-2 text-sm font-semibold text-foreground">No verified tipsters yet</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      The leaderboard fills up as tipsters post and grade picks. Check back soon.
-                    </p>
-                    <div className="mt-3 flex justify-center gap-2">
-                      <Button size="sm" variant="outline" className="h-8 text-xs px-3" asChild>
-                        <Link href="/leaderboard">Open leaderboard</Link>
-                      </Button>
-                      <Button size="sm" className="h-8 text-xs px-3" onClick={() => openAuthModal('register')}>
-                        Become a tipster
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* Today's Matches by League — with Best Bets right rail */}
-              <section className="mb-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-primary" />
-                    <h2 className="text-lg font-bold text-foreground">Today&apos;s Matches</h2>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{todayMatches.length}</Badge>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
-                    <Link href="/matches">
-                      All matches
-                      <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-
-                <div>
-                {todayMatches.length > 0 ? (
-                  <div className="space-y-2">
-                    {todayMatches.slice(0, 12).flatMap((match, i) => {
-                      const card = <MatchCardNew key={match.id} match={match} variant="compact" showSport />
-                      if (i === 4) return [card, <AdsterraNativeBanner key="adsterra-home" />]
-                      return [card]
-                    })}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-border bg-card p-5 text-center">
-                    <Clock className="mx-auto h-10 w-10 text-muted-foreground" />
-                    <h3 className="mt-3 text-base font-semibold">No matches today</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Check back later or browse upcoming matches
-                    </p>
-                    <Button className="mt-4 h-8 text-xs" asChild>
-                      <Link href="/matches">Browse Matches</Link>
-                    </Button>
-                  </div>
-                )}
-                </div>
-              </section>
-
-              {/* Multi-Sport Section */}
-              {Object.keys(upcomingBySport).length > 1 && (
-                <section className="mb-4">
-                  <div className="mb-2 flex items-center gap-2">
-                    <Target className="h-4 w-4 text-primary" />
-                    <h2 className="text-lg font-bold text-foreground">Across All Sports</h2>
-                  </div>
-                  <div className={cn(
-                    'flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-                    'md:grid md:snap-none md:grid-cols-2 md:overflow-visible md:pb-0 lg:grid-cols-3',
-                  )}>
-                    {Object.entries(upcomingBySport).slice(0, 6).map(([sportName, sportMatches]) => (
-                      <div key={sportName} className="w-[80%] shrink-0 snap-start rounded-xl border border-border bg-card p-3 md:w-auto md:shrink">
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-lg">{sportMatches[0]?.sport.icon}</span>
-                            <h3 className="text-sm font-semibold">{sportName}</h3>
-                          </div>
-                          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" asChild>
-                            <Link href={`/matches?sport=${sportMatches[0]?.sport.slug}`}>
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </Button>
-                        </div>
-                        <div className="space-y-1.5">
-                          {sportMatches.slice(0, 3).map(match => (
-                            <Link 
-                              key={match.id}
-                              href={`/matches/${matchToSlug(match.id, match.homeTeam.name, match.awayTeam.name)}`}
-                              className="block rounded-lg bg-muted/50 p-2 transition-colors hover:bg-muted"
-                            >
-                              <div className="flex items-center justify-between text-[11px]">
-                                <div className="flex min-w-0 items-center gap-1.5">
-                                  <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} sportSlug={match.sport?.slug} size="xs" />
-                                  <span className="truncate font-medium">{match.homeTeam.name}</span>
-                                </div>
-                                <span className="ml-2 shrink-0 font-mono text-primary">{match.odds?.home.toFixed(2)}</span>
-                              </div>
-                              <div className="flex items-center justify-between text-[11px]">
-                                <div className="flex min-w-0 items-center gap-1.5">
-                                  <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} sportSlug={match.sport?.slug} size="xs" />
-                                  <span className="truncate font-medium">{match.awayTeam.name}</span>
-                                </div>
-                                <span className="ml-2 shrink-0 font-mono text-primary">{match.odds?.away.toFixed(2)}</span>
-                              </div>
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Features Section */}
-              <section className="mb-5">
-                <div className="rounded-2xl border border-border bg-gradient-to-br from-card to-muted/30 p-4">
-                  <h2 className="mb-3 text-center text-xl font-bold">Why Choose Betcheza?</h2>
-                  {/* Mobile: horizontal scroll snap — no vertical stacking */}
-                  <div className={cn(
-                    'flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-                    'sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:pb-0 lg:grid-cols-4',
-                  )}>
-                    <div className="w-[72%] shrink-0 snap-start rounded-xl bg-muted/40 p-3 text-center sm:w-auto sm:shrink sm:rounded-none sm:bg-transparent sm:p-0">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                        <Target className="h-5 w-5 text-primary" />
-                      </div>
-                      <h3 className="mb-1 font-semibold">Expert Predictions</h3>
-                      <p className="text-sm text-muted-foreground">AI-powered tips with detailed analysis</p>
-                    </div>
-                    <div className="w-[72%] shrink-0 snap-start rounded-xl bg-muted/40 p-3 text-center sm:w-auto sm:shrink sm:rounded-none sm:bg-transparent sm:p-0">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-success/10">
-                        <TrendingUp className="h-5 w-5 text-success" />
-                      </div>
-                      <h3 className="mb-1 font-semibold">Track Performance</h3>
-                      <p className="text-sm text-muted-foreground">Detailed stats and ROI tracking</p>
-                    </div>
-                    <div className="w-[72%] shrink-0 snap-start rounded-xl bg-muted/40 p-3 text-center sm:w-auto sm:shrink sm:rounded-none sm:bg-transparent sm:p-0">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-warning/10">
-                        <Users className="h-5 w-5 text-warning" />
-                      </div>
-                      <h3 className="mb-1 font-semibold">Community</h3>
-                      <p className="text-sm text-muted-foreground">Connect with top tipsters worldwide</p>
-                    </div>
-                    <div className="w-[72%] shrink-0 snap-start rounded-xl bg-muted/40 p-3 text-center sm:w-auto sm:shrink sm:rounded-none sm:bg-transparent sm:p-0">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10">
-                        <Shield className="h-5 w-5 text-destructive" />
-                      </div>
-                      <h3 className="mb-1 font-semibold">Verified Results</h3>
-                      <p className="text-sm text-muted-foreground">Transparent and audited statistics</p>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Newsletter signup */}
-              {isIdle && <NewsletterSection />}
-            </>
-          )}
-
-          {/* SEO content — always rendered for crawlers; provides headings + keyword-rich text */}
-          <section aria-label="About Betcheza" className="mt-6 rounded-2xl border border-border bg-card/50 p-5 text-sm text-muted-foreground">
-            <h2 className="mb-3 text-base font-bold text-foreground">Kenya&apos;s #1 Sports Betting Tips &amp; Predictions Platform</h2>
-            <p className="mb-3 leading-relaxed">
-              Betcheza is Kenya&apos;s most trusted sports betting tips and predictions platform, trusted by over 50,000 bettors across Kenya, Tanzania, Uganda, and beyond.
-              We combine expert tipster analysis with AI-powered football predictions to bring you accurate, data-driven betting tips every day.
-              Whether you need SportPesa jackpot tips, Betika grand jackpot predictions, or Odibets accumulator picks, Betcheza has you covered.
-            </p>
-            <h2 className="mb-2 text-sm font-bold text-foreground">Free AI Football Predictions &amp; Betting Tips</h2>
-            <p className="mb-3 leading-relaxed">
-              Our AI Predictor analyses team form, head-to-head records, player injuries, and live odds to generate high-accuracy football predictions.
-              Get free betting tips for the English Premier League, La Liga, Serie A, Bundesliga, Champions League, and the Kenya Premier League.
-              Every prediction includes detailed analysis — win probability, expected goals, both-teams-to-score odds, and over/under goals markets.
-            </p>
-            <h2 className="mb-2 text-sm font-bold text-foreground">SportPesa &amp; Betika Jackpot Tips</h2>
-            <p className="mb-3 leading-relaxed">
-              Win the SportPesa Mega Jackpot and Midweek Jackpot with our expert banker selections and full 13-game predictions.
-              We also provide complete Betika Grand Jackpot predictions (17 games), Odibets jackpot tips, Bahatibet jackpot analysis, and Wazabet accumulator tips.
-              Our jackpot tipsters have a proven track record with transparent, audited results you can verify.
-            </p>
-            <h2 className="mb-2 text-sm font-bold text-foreground">Tipster Community &amp; Leaderboard</h2>
-            <p className="leading-relaxed">
-              Join thousands of tipsters sharing football tips and sports predictions on Betcheza. Follow top-rated tipsters on the leaderboard, track their win rates and ROI, and copy their best picks.
-              Post your own tips, earn points for correct predictions, and compete in tipster challenges. Sign up free and start winning with Kenya&apos;s best sports betting community.
-            </p>
-          </section>
+          <div className="lg:col-span-4">
+            <HomeTopTipstersCard tipsters={topTipsters} />
+          </div>
+          <div className="lg:col-span-3">
+            <CompetitionsCard />
+          </div>
         </div>
 
-        {/* RIGHT PANEL — Best Bets + Banners (xl+) */}
-        <aside className="hidden xl:block w-72 shrink-0 border-l border-border">
-          <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto p-3 space-y-3">
-            {isIdle ? <BestBetsPanel matches={todayMatches} /> : <PanelSkeleton />}
-            {isIdle && <SidebarBanners />}
-          </div>
-        </aside>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <LatestTipsCard matches={tipSource} />
+          <AiPredictorCard />
+        </div>
 
+        <ExploreMoreBanner />
+
+        <div className="grid gap-4 lg:grid-cols-3">
+          <SportsStatsCard match={cardMatches[0]} />
+          <TopCompetitionsCard leagues={competitionLeagues} />
+          <StayUpdatedCard />
+        </div>
       </div>
     </div>
   );
 }
-

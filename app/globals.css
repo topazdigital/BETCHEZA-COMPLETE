@@ -4,48 +4,48 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Light Mode - Clean Professional Sports Theme */
-  --background: oklch(0.98 0.002 240);
-  --foreground: oklch(0.15 0.015 240);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.015 240);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.015 240);
+  /* Betcheza brand theme - navy page, blue accents, yellow highlights */
+  --background: oklch(0.22 0.065 264);
+  --foreground: oklch(0.98 0.003 250);
+  --card: oklch(0.26 0.07 264);
+  --card-foreground: oklch(0.98 0.003 250);
+  --popover: oklch(0.26 0.07 264);
+  --popover-foreground: oklch(0.98 0.003 250);
   
-  /* Primary - Deep Blue */
-  --primary: oklch(0.45 0.18 250);
+  /* Primary - Brand Blue */
+  --primary: oklch(0.51 0.22 264);
   --primary-foreground: oklch(0.98 0 0);
   
   /* Secondary */
-  --secondary: oklch(0.94 0.01 240);
-  --secondary-foreground: oklch(0.25 0.02 240);
+  --secondary: oklch(0.3 0.07 264);
+  --secondary-foreground: oklch(0.93 0.01 255);
   
-  --muted: oklch(0.96 0.005 240);
-  --muted-foreground: oklch(0.5 0.015 240);
+  --muted: oklch(0.3 0.07 264);
+  --muted-foreground: oklch(0.78 0.06 255);
   
-  /* Accent - Teal/Cyan */
-  --accent: oklch(0.75 0.15 185);
-  --accent-foreground: oklch(0.15 0.02 185);
+  /* Accent - Lighter navy */
+  --accent: oklch(0.33 0.08 264);
+  --accent-foreground: oklch(0.98 0.003 250);
   
   /* Destructive - Red */
-  --destructive: oklch(0.55 0.25 25);
+  --destructive: oklch(0.58 0.24 25);
   --destructive-foreground: oklch(0.98 0 0);
   
-  /* Warning - Orange */
-  --warning: oklch(0.78 0.16 60);
-  --warning-foreground: oklch(0.2 0.02 60);
+  /* Warning - Yellow */
+  --warning: oklch(0.85 0.17 90);
+  --warning-foreground: oklch(0.2 0.03 90);
   
   /* Success - Vibrant Green */
-  --success: oklch(0.68 0.19 145);
+  --success: oklch(0.72 0.19 145);
   --success-foreground: oklch(0.98 0 0);
   
   /* Live indicator - Red/Orange pulse */
   --live: oklch(0.6 0.28 30);
   --live-foreground: oklch(0.98 0 0);
   
-  --border: oklch(0.88 0.01 240);
-  --input: oklch(0.92 0.01 240);
-  --ring: oklch(0.5 0.15 250);
+  --border: oklch(0.35 0.045 264);
+  --input: oklch(0.3 0.07 264);
+  --ring: oklch(0.56 0.22 264);
   
   /* Charts */
   --chart-1: oklch(0.55 0.2 250);
@@ -56,8 +56,8 @@
   
   --radius: 0.625rem;
   
-  /* Sidebar - Dark always */
-  --sidebar: oklch(0.14 0.02 250);
+  /* Sidebar */
+  --sidebar: oklch(0.2 0.06 264);
   --sidebar-foreground: oklch(0.92 0 0);
   --sidebar-primary: oklch(0.68 0.19 145);
   --sidebar-primary-foreground: oklch(0.98 0 0);
@@ -244,6 +244,16 @@
 /* Better focus styles */
 :focus-visible {
   @apply outline-2 outline-offset-2 outline-ring;
+}
+
+/* Homepage hero slider fade */
+@keyframes hero-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.hero-slide {
+  animation: hero-fade 0.5s ease-in-out;
 }
 
 /* Animation for live indicator */

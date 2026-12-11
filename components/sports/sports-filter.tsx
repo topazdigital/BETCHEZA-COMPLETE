@@ -19,6 +19,7 @@ interface SportsFilterProps {
   onSelectSport: (sportId: number | null) => void;
   matchCounts?: Record<number, number>;
   variant?: 'horizontal' | 'dropdown';
+  dark?: boolean;
 }
 
 const VISIBLE_POPULAR_COUNT = 8;
@@ -27,8 +28,15 @@ export function SportsFilter({
   selectedSportId, 
   onSelectSport, 
   matchCounts = {},
-  variant = 'horizontal'
+  variant = 'horizontal',
+  dark = false,
 }: SportsFilterProps) {
+  const pillActive = dark
+    ? 'border-[#1d4ed8] bg-[#1d4ed8] text-white shadow-sm'
+    : 'border-primary bg-primary text-primary-foreground';
+  const pillIdle = dark
+    ? 'border-white/10 bg-white/5 text-blue-50 hover:bg-white/10'
+    : 'border-border bg-card text-foreground hover:border-primary/50';
   const popularSports = ALL_SPORTS.filter(s => s.category === 'popular');
   const otherSports = ALL_SPORTS.filter(s => s.category !== 'popular');
 
@@ -110,9 +118,7 @@ export function SportsFilter({
           onClick={() => onSelectSport(null)}
           className={cn(
             'flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all',
-            !selectedSportId 
-              ? 'border-primary bg-primary text-primary-foreground' 
-              : 'border-border bg-card text-foreground hover:border-primary/50'
+            !selectedSportId ? pillActive : pillIdle
           )}
         >
           <span className="text-sm">🏆</span>
@@ -126,9 +132,7 @@ export function SportsFilter({
             onClick={() => onSelectSport(sport.id)}
             className={cn(
               'flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all',
-              selectedSportId === sport.id
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-foreground hover:border-primary/50'
+              selectedSportId === sport.id ? pillActive : pillIdle
             )}
           >
             <span className="text-sm">{getSportIcon(sport.slug)}</span>
@@ -137,7 +141,9 @@ export function SportsFilter({
             {matchCounts[sport.id] ? (
               <span className={cn(
                 'hidden rounded-full px-1 text-[10px] sm:inline-block',
-                selectedSportId === sport.id ? 'bg-primary-foreground/20' : 'bg-muted'
+                selectedSportId === sport.id
+                  ? 'bg-white/20'
+                  : dark ? 'bg-white/15 text-blue-100' : 'bg-muted'
               )}>
                 {matchCounts[sport.id]}
               </span>
@@ -151,9 +157,7 @@ export function SportsFilter({
             <button
               className={cn(
                 'flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all',
-                selectedInMore
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-foreground hover:border-primary/50'
+                selectedInMore ? pillActive : pillIdle
               )}
             >
               {selectedInMore ? (
