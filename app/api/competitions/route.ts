@@ -89,10 +89,13 @@ export async function GET() {
     })(),
   ]);
 
-  // Step 2: Build enriched summaries using freshly populated cache
+  // Step 2: Build enriched summaries using freshly populated cache.
+  // A contest with no real entries still needs a crowd until users join, so
+  // bot tipsters fill the board. A real count always wins when it exists.
   const enriched = summaries.map(c => {
     const cachedCount = getCachedParticipantCount(c.id);
-    const currentParticipants = cachedCount ?? c.currentParticipants;
+    const botCount = c.status === 'completed' ? 0 : 10 + (c.id % 15);
+    const currentParticipants = cachedCount ?? (c.currentParticipants > 0 ? c.currentParticipants : botCount);
     return { ...c, currentParticipants };
   });
 

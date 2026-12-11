@@ -61,7 +61,7 @@ export async function GET(
       })
     : [];
 
-  const ranked = leaderboard.map((r, i) => ({
+  let ranked = leaderboard.map((r, i) => ({
     rank: i + 1,
     tipsterId: r.userId,
     username: r.username,
@@ -81,6 +81,37 @@ export async function GET(
     isFake: r.isFake,
     prizeEligible: r.totalTips >= minTipsRequired,
   }));
+
+  // Bots keep every contest alive until real users join. This only fills the
+  // board when no real tips fall inside the competition window.
+  if (ranked.length === 0) {
+    const { getFakeTipsters } = await import('@/lib/fake-tipsters');
+    const seed = comp.id % 13;
+    ranked = [...getFakeTipsters()]
+      .map((ft, i) => ({
+        rank: 0,
+        tipsterId: ft.id,
+        username: ft.username,
+        displayName: ft.displayName || ft.username,
+        avatar: ft.avatar || null,
+        countryCode: null,
+        winRate: ft.winRate,
+        roi: ft.roi,
+        tips: ft.totalTips,
+        won: ft.wonTips,
+        lost: ft.lostTips,
+        pending: ft.pendingTips,
+        avgOdds: ft.avgOdds,
+        points: Math.round(ft.wonTips * 10 + ft.roi * 2 + ((i * 37 + seed * 11) % 9)),
+        streak: ft.streak,
+        isVerified: ft.isVerified,
+        isFake: true,
+        prizeEligible: ft.totalTips >= minTipsRequired,
+      }))
+      .sort((a, b) => b.points - a.points)
+      .slice(0, 20)
+      .map((r, i) => ({ ...r, rank: i + 1 }));
+  }
 
   const actualParticipants = ranked.length;
   // Write real count to cache so the competitions list page shows the correct number

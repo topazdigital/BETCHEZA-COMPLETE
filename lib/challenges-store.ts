@@ -819,7 +819,8 @@ export async function seedFakeChallengesFromMatches(matches: MatchSnapshot[]): P
     const fs = loadFile();
     existingFake = fs.challenges.filter(c => c.isFake && (c.status === 'pending' || c.status === 'active')).length;
   }
-  if (existingFake >= 4) return 0;
+  if (existingFake >= 8) return 0;
+  const room = 8 - existingFake;
 
   const fakes = getFakeTipsters();
   if (fakes.length < 8) return 0;
@@ -828,10 +829,51 @@ export async function seedFakeChallengesFromMatches(matches: MatchSnapshot[]): P
   // Live/in-progress matches are fine if kickoff was <15 min ago so picks still make sense.
   // Matches that are well underway or past kickoff >15 min are excluded — bettors can't
   // sensibly make pre-match picks for a match already in progress.
+  // Do not open a second bot challenge on a match that already has one open.
+  // The same fixture can arrive under two IDs from two sources, so team names
+  // are checked as well.
+  // Club prefixes differ between sources ("DSC Arminia Bielefeld" vs
+  // "Arminia Bielefeld"), so compare the meaningful name tokens only.
+  const TEAM_STOP = new Set([
+    'fc', 'sc', 'ac', 'afc', 'cf', 'dsc', 'club', 'the', 'cd', 'ud', 'sv',
+    'vfl', 'vfb', 'tsg', 'fk', 'sk', 'bk', 'if', 'ik', 'as', 'us', 'de',
+  ]);
+  const nameTokens = (name: string) =>
+    name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(t => t.length > 2 && !TEAM_STOP.has(t) && !/^\d+$/.test(t))
+      .sort()
+      .join(' ');
+  const teamKey = (home: string, away: string) =>
+    `${nameTokens(home)}|${nameTokens(away)}`;
+  const busyMatches = new Set<string>();
+  const busyTeams = new Set<string>();
+  if (hasDb()) {
+    try {
+      const { rows } = await query<{ match_id: string; match_home_team: string; match_away_team: string }>(
+        `SELECT match_id, match_home_team, match_away_team FROM challenges WHERE status IN ('pending','active')`,
+        []
+      );
+      for (const row of rows) {
+        if (row.match_id) busyMatches.add(String(row.match_id));
+        busyTeams.add(teamKey(String(row.match_home_team || ''), String(row.match_away_team || '')));
+      }
+    } catch { /* ignore */ }
+  } else {
+    for (const c of loadFile().challenges) {
+      if (c.status !== 'pending' && c.status !== 'active') continue;
+      if (c.matchId) busyMatches.add(c.matchId);
+      busyTeams.add(teamKey(c.matchHomeTeam || '', c.matchAwayTeam || ''));
+    }
+  }
+
   const nowMs = Date.now();
   const upcoming = matches.filter(m => {
+    if (busyMatches.has(m.id)) return false;
+    if (busyTeams.has(teamKey(m.homeTeam, m.awayTeam))) return false;
     const s = (m.status || '').toLowerCase();
-    const koMs = m.kickoffTime ? new Date(m.kickoffTime).getTime() : 0;
+    const koMs = m.kickoff ? new Date(m.kickoff).getTime() : 0;
     const elapsedMin = koMs > 0 ? (nowMs - koMs) / 60_000 : -1;
     const isScheduled = s === 'scheduled' || s === 'upcoming' || s === '' || !m.status;
     // Allow "just kicked off" (< 15 min elapsed) for live matches
@@ -884,8 +926,14 @@ export async function seedFakeChallengesFromMatches(matches: MatchSnapshot[]): P
     [{ value: 'Away Win', group: 'Match Result' }, { value: 'BTTS No', group: 'Both Teams Score' }],
   ];
 
-  for (let i = 0; i < Math.min(4, upcoming.length); i++) {
-    const m = upcoming[i];
+  const usedTeams = new Set<string>();
+  let seededIndex = 0;
+  for (const m of upcoming) {
+    if (seeded >= Math.min(room, 5)) break;
+    const key = teamKey(m.homeTeam, m.awayTeam);
+    if (usedTeams.has(key)) continue;
+    usedTeams.add(key);
+    const i = seededIndex++;
     const ft1 = fakes[(i * 2) % fakes.length];
     const ft2 = fakes[(i * 2 + 1) % fakes.length];
     const mOdds = m.odds || null;

@@ -11,6 +11,8 @@ const JACKPOT_SYNC_EVERY_N_TICKS = 3;            // 3 × 5min = 15min — new po
 const COMPETITION_SETTLE_EVERY_N_TICKS = 12;      // every 60min
 const JACKPOT_SETTLE_EVERY_N_TICKS = 6;           // 6 × 5min = 30min
 const COMPETITION_RULE_CHECK_EVERY_N_TICKS = 12;  // every 60min
+const COMPETITION_SEED_EVERY_N_TICKS = 12;        // every 60min — daily/weekly/monthly/league contests
+const CHALLENGE_SEED_EVERY_N_TICKS = 3;           // 15min — bots open and accept challenges
 const CRON_FETCH_TIMEOUT_MS = 25_000;             // 25s max per cron HTTP call
 
 interface CronState {
@@ -262,6 +264,44 @@ async function runCompetitionRuleCheck(): Promise<void> {
   }
 }
 
+async function runCompetitionSeed(): Promise<void> {
+  try {
+    const r = await fetch(`${getBaseUrl()}/api/cron/competition-seed`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CRON_FETCH_TIMEOUT_MS),
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET || 'betcheza-cron-2024'}` },
+    });
+    if (!r.ok) {
+      console.warn('[cron] competition-seed failed:', r.status);
+    } else {
+      const data = await r.json() as { created?: string[] };
+      if ((data.created ?? []).length > 0) {
+        console.log(`[cron] competition-seed: created ${data.created!.length} — ${data.created!.join(' | ')}`);
+      }
+    }
+  } catch (e) {
+    console.warn('[cron] competition-seed error', e instanceof Error ? e.message : e);
+  }
+}
+
+async function runChallengeSeed(): Promise<void> {
+  try {
+    const r = await fetch(`${getBaseUrl()}/api/cron/challenge-seed`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CRON_FETCH_TIMEOUT_MS),
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET || 'betcheza-cron-2024'}` },
+    });
+    if (!r.ok) {
+      console.warn('[cron] challenge-seed failed:', r.status);
+    } else {
+      const data = await r.json() as { seeded?: number };
+      if ((data.seeded ?? 0) > 0) console.log(`[cron] challenge-seed: ${data.seeded} bot challenges`);
+    }
+  } catch (e) {
+    console.warn('[cron] challenge-seed error', e instanceof Error ? e.message : e);
+  }
+}
+
 async function runCompetitionSettle(): Promise<void> {
   try {
     const r = await fetch(`${getBaseUrl()}/api/cron/competition-settle`, {
@@ -337,6 +377,14 @@ async function tick(): Promise<void> {
     void runCompetitionSettle();
   }
 
+  if (state.tickCount % COMPETITION_SEED_EVERY_N_TICKS === 0) {
+    void runCompetitionSeed();
+  }
+
+  if (state.tickCount % CHALLENGE_SEED_EVERY_N_TICKS === 0) {
+    void runChallengeSeed();
+  }
+
   if (state.tickCount % COMPETITION_RULE_CHECK_EVERY_N_TICKS === 0) {
     void runCompetitionRuleCheck();
   }
@@ -371,6 +419,8 @@ export function startCron(): void {
   setTimeout(() => { void runFakeActivity(); }, 90_000);       // 90 s — seed initial feed posts
   setTimeout(() => { void runSettleTips(); }, 300_000);        // 5 min — clear any stale pending tips on startup
   setTimeout(() => { void runChallengeStatusSync(); }, 150_000); // 2.5 min — sync challenge match_status from API
+  setTimeout(() => { void runCompetitionSeed(); }, 210_000);    // 3.5 min — post daily/weekly/monthly/league contests
+  setTimeout(() => { void runChallengeSeed(); }, 240_000);      // 4 min — bots open and accept challenges
 
   // Auto-post daily strategy on startup if it hasn't been posted today yet
   // and it's past 9am EAT (6am UTC)
@@ -396,5 +446,5 @@ export function startCron(): void {
 
   state.timer = setInterval(() => { void tick(); }, TICK_MS);
 
-  console.log('[cron] started — match-reminders (5 min), live-scores (5 min), challenge-status-sync (5 min), fake-activity (15 min), fake-votes (30 min), settle-tips (30 min), jackpot-sync (15 min), jackpot-settle (30 min), daily-strategy + tip-of-the-day (9am EAT)');
+  console.log('[cron] started — match-reminders (5 min), live-scores (5 min), challenge-status-sync (5 min), fake-activity (15 min), fake-votes (30 min), settle-tips (30 min), jackpot-sync (15 min), jackpot-settle (30 min), competition-seed (60 min), challenge-seed (15 min), daily-strategy + tip-of-the-day (9am EAT)');
 }

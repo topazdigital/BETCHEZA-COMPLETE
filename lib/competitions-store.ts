@@ -78,6 +78,56 @@ function invalidateCache() {
   g.__competitionsCacheAt = undefined;
 }
 
+// ─── File fallback (no MySQL) ──────────────────────────────────────────────
+// Without a database the competitions still must survive a server restart.
+
+interface CompetitionFileStore {
+  competitions: Competition[];
+  nextId: number;
+}
+
+const gfile = globalThis as { __competitionsFile?: CompetitionFileStore };
+
+function competitionFilePath(): string {
+  const path = require('path') as typeof import('path');
+  return path.join(process.cwd(), '.local', 'data', 'competitions.json');
+}
+
+function loadCompetitionFile(): CompetitionFileStore {
+  if (gfile.__competitionsFile) return gfile.__competitionsFile;
+  try {
+    const fs = require('fs') as typeof import('fs');
+    const file = competitionFilePath();
+    if (fs.existsSync(file)) {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as CompetitionFileStore;
+      gfile.__competitionsFile = { competitions: raw.competitions || [], nextId: raw.nextId || 10000 };
+      return gfile.__competitionsFile;
+    }
+  } catch { /* start empty */ }
+  gfile.__competitionsFile = { competitions: [], nextId: 10000 };
+  return gfile.__competitionsFile;
+}
+
+function persistCompetitionFile(): void {
+  try {
+    const fs = require('fs') as typeof import('fs');
+    const path = require('path') as typeof import('path');
+    const file = competitionFilePath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(gfile.__competitionsFile ?? { competitions: [], nextId: 10000 }, null, 2), 'utf-8');
+  } catch { /* non-fatal */ }
+}
+
+/** Make the in-memory cache point at the file store when there is no DB. */
+function useFileCache(): Competition[] {
+  const store = loadCompetitionFile();
+  if (!g.__competitionsCache) {
+    g.__competitionsCache = store.competitions;
+    g.__competitionsCacheAt = Date.now();
+  }
+  return g.__competitionsCache;
+}
+
 // ─── DB migrations ─────────────────────────────────────────────────────────
 // Add columns to competitions table that were added after the initial schema.
 
@@ -201,9 +251,9 @@ export async function getCompetitionsAsync(): Promise<Competition[]> {
     return g.__competitionsCache;
   }
 
-  // No DB pool — preserve any in-memory seeded data rather than overwriting with []
+  // No DB pool — use the file store, and keep any in-memory seeded data
   if (!getPool()) {
-    return g.__competitionsCache ?? [];
+    return useFileCache();
   }
 
   await ensureCompetitionColumns();
@@ -504,6 +554,41 @@ export async function addCompetition(input: NewCompetitionInput): Promise<Compet
     'Tie-breaker is total ROI.',
   ];
 
+  // No DB — save to the file store so the competition survives a restart.
+  if (!getPool()) {
+    const store = loadCompetitionFile();
+    const list = useFileCache();
+    const comp: Competition = {
+      id: store.nextId++,
+      slug,
+      name: input.name,
+      description: input.description || '',
+      type: input.type,
+      status: input.status || 'upcoming',
+      startDate: input.startDate,
+      endDate: input.endDate,
+      prizePool: Number(input.prizePool) || 0,
+      currency: input.currency || 'KES',
+      entryFee: Number(input.entryFee) || 0,
+      maxParticipants: Number(input.maxParticipants) || 100,
+      prizes,
+      participants: [],
+      rules,
+      ruleConfig: input.ruleConfig,
+      sportFocus: input.sportFocus || 'multi-sport',
+      leagueId: input.leagueId ?? null,
+      leagueName: input.leagueName ?? null,
+      roundBased: !!input.roundBased,
+      matchKickoffFrom: input.matchKickoffFrom ?? null,
+      matchKickoffTo: input.matchKickoffTo ?? null,
+      kickedUsers: [],
+    };
+    list.unshift(comp);
+    g.__competitionsCacheAt = Date.now();
+    persistCompetitionFile();
+    return comp;
+  }
+
   // Map 'completed' → 'finished' for DB enum
   const dbStatus = input.status === 'completed' ? 'finished' : (input.status || 'upcoming');
 
@@ -549,6 +634,38 @@ export async function updateCompetition(id: number, patch: Partial<NewCompetitio
 
   const cur = await getCompetitionByIdAsync(id);
   if (!cur) return null;
+
+  if (!getPool()) {
+    const list = useFileCache();
+    const idx = list.findIndex(c => c.id === id);
+    if (idx < 0) return null;
+    const base = list[idx];
+    const next: Competition = {
+      ...base,
+      name: patch.name ?? base.name,
+      description: patch.description ?? base.description,
+      type: patch.type ?? base.type,
+      status: patch.status ?? base.status,
+      startDate: patch.startDate ?? base.startDate,
+      endDate: patch.endDate ?? base.endDate,
+      prizePool: patch.prizePool !== undefined ? Number(patch.prizePool) : base.prizePool,
+      currency: patch.currency ?? base.currency,
+      entryFee: patch.entryFee !== undefined ? Number(patch.entryFee) : base.entryFee,
+      maxParticipants: patch.maxParticipants !== undefined ? Number(patch.maxParticipants) : base.maxParticipants,
+      prizes: patch.prizes && patch.prizes.length > 0 ? patch.prizes : base.prizes,
+      rules: patch.rules && patch.rules.length > 0 ? patch.rules : base.rules,
+      ruleConfig: patch.ruleConfig ?? base.ruleConfig,
+      sportFocus: patch.sportFocus ?? base.sportFocus,
+      leagueId: patch.leagueId !== undefined ? (patch.leagueId ?? null) : base.leagueId ?? null,
+      leagueName: patch.leagueName !== undefined ? (patch.leagueName ?? null) : base.leagueName ?? null,
+      roundBased: patch.roundBased !== undefined ? patch.roundBased : base.roundBased,
+      matchKickoffFrom: patch.matchKickoffFrom !== undefined ? (patch.matchKickoffFrom ?? null) : base.matchKickoffFrom ?? null,
+      matchKickoffTo: patch.matchKickoffTo !== undefined ? (patch.matchKickoffTo ?? null) : base.matchKickoffTo ?? null,
+    };
+    list[idx] = next;
+    persistCompetitionFile();
+    return next;
+  }
 
   const prizes = patch.prizes && patch.prizes.length > 0 ? patch.prizes : cur.prizes;
   const rules = patch.rules && patch.rules.length > 0 ? patch.rules : cur.rules;
@@ -791,12 +908,19 @@ export async function settleCompetition(competitionId: number): Promise<{
 
   settlements[competitionId] = { paidAt: new Date().toISOString(), payouts, totalPaid };
 
-  // Mark as finished in DB
-  await execute(
-    `UPDATE competitions SET status = 'finished' WHERE id = ?`,
-    [competitionId]
-  );
-  invalidateCache();
+  if (getPool()) {
+    await execute(
+      `UPDATE competitions SET status = 'finished' WHERE id = ?`,
+      [competitionId]
+    );
+    invalidateCache();
+  } else {
+    // File mode — mark the cached record and save it.
+    const list = useFileCache();
+    const idx = list.findIndex(c => c.id === competitionId);
+    if (idx >= 0) list[idx] = { ...list[idx], status: 'completed' };
+    persistCompetitionFile();
+  }
 
   return { ok: true, alreadySettled: false, toCredit, competition: comp };
 }
