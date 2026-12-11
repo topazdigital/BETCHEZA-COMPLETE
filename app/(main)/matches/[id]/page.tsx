@@ -14,6 +14,7 @@ import {
   Users, Zap, AlertTriangle, RotateCcw, Target,
   Star, ThumbsUp, ThumbsDown, MessageCircle, Lock, ChevronRight,
   Calendar, Pencil, Bell, BellOff,
+  PieChart, Scale, Activity, Lightbulb,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -38,6 +39,10 @@ import { AIMultiMarket } from "@/components/ai/ai-multi-market"
 import { AddTipForm } from "@/components/matches/add-tip-form"
 import { MatchFacts } from "@/components/matches/match-facts"
 import { BestBetCard } from "@/components/matches/best-bet-card"
+import { MatchHero } from "@/components/matches/match-hero"
+import { MatchPredictionCard } from "@/components/matches/match-prediction-card"
+import { MatchAnalysisGrid, QuickLinksCard, type StatRow } from "@/components/matches/match-analysis-grid"
+import { getBestPick } from "@/lib/predictions/best-pick"
 import { WinnerVote } from "@/components/matches/winner-vote"
 import { useAuth } from "@/contexts/auth-context"
 import { useMatches } from "@/lib/hooks/use-matches"
@@ -1206,6 +1211,74 @@ export default function MatchDetailPage({ params }: PageProps) {
   const { bookmakerOdds, lineups, h2h, standings, news, leaders, matchEvents, segmentBreakdown, teamStats, hasRealOdds, hasTeamStats } = data
   const sport = match.sport?.slug ?? 'soccer'
 
+  // ─── Values for the new hero + analysis cards ───
+  const pick = getBestPick(
+    match.odds || null,
+    match.homeTeam.name,
+    match.awayTeam.name,
+    match.markets || undefined,
+    match.homeTeam.form,
+    match.awayTeam.form,
+    sport,
+  )
+  const findStanding = (teamName: string) => {
+    for (const group of standings || []) {
+      for (const row of group.rows || []) {
+        if (row.teamName && row.teamName.toLowerCase() === teamName.toLowerCase()) return row
+      }
+    }
+    return undefined
+  }
+  const ordinal = (n?: number) => {
+    if (!n) return undefined
+    const suffix = ['th', 'st', 'nd', 'rd']
+    const v = n % 100
+    return `${n}${suffix[(v - 20) % 10] || suffix[v] || suffix[0]}`
+  }
+  const homeStanding = findStanding(match.homeTeam.name)
+  const awayStanding = findStanding(match.awayTeam.name)
+  const formWins = (form?: string) => {
+    const chars = (form || '').replace(/[^WwDdLl]/g, '').slice(-5).toUpperCase()
+    return { wins: [...chars].filter(c => c === 'W').length, total: chars.length }
+  }
+  const homeFormStats = formWins(match.homeTeam.form)
+  const awayFormStats = formWins(match.awayTeam.form)
+  const statRows: StatRow[] = (teamStats?.home?.stats || []).slice(0, 7).map((row, i) => ({
+    label: row.label || row.name,
+    home: row.displayValue || '-',
+    away: teamStats?.away?.stats?.[i]?.displayValue || '-',
+  }))
+  const h2hGames = h2h || []
+  const h2hHomeWins = h2hGames.filter(g => {
+    const hs = g.home.score ?? 0
+    const as_ = g.away.score ?? 0
+    if (hs === as_) return false
+    return (hs > as_ ? g.home.name : g.away.name) === match.homeTeam.name
+  }).length
+  const h2hDraws = h2hGames.filter(g => (g.home.score ?? 0) === (g.away.score ?? 0)).length
+  const h2hAwayWins = Math.max(0, h2hGames.length - h2hHomeWins - h2hDraws)
+  const lastMeeting = h2hGames[0]
+  const lastMeetingLabel = lastMeeting
+    ? `${lastMeeting.home.name} ${lastMeeting.home.score ?? 0} - ${lastMeeting.away.score ?? 0} ${lastMeeting.away.name}${
+        lastMeeting.date
+          ? ` (${new Date(lastMeeting.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })})`
+          : ''
+      }`
+    : undefined
+  const venueLabel = [match.venue, match.venueCity].filter(Boolean).join(', ')
+  const overviewText = `${match.homeTeam.name} host ${match.awayTeam.name}${venueLabel ? ` at ${venueLabel}` : ''} in the ${match.league.name}. ${match.homeTeam.name} have won ${homeFormStats.wins} of their last ${homeFormStats.total || 5}, and ${match.awayTeam.name} have won ${awayFormStats.wins} of their last ${awayFormStats.total || 5}. Our model rates ${pick ? `${pick.label} at ${pick.confidence}%` : 'this match as too close to call'}.`
+  const keyFacts = [
+    `${match.homeTeam.name} have won ${homeFormStats.wins} of their last ${homeFormStats.total || 5} matches.`,
+    `${match.awayTeam.name} have won ${awayFormStats.wins} of their last ${awayFormStats.total || 5} matches.`,
+    h2hGames.length
+      ? `${match.homeTeam.name} lead the recent meetings ${h2hHomeWins}-${h2hAwayWins} (${h2hDraws} drawn).`
+      : 'No recent head-to-head record for this fixture.',
+  ]
+  const tabTriggerClass = 'h-full min-w-0 flex-1 whitespace-nowrap rounded-md px-2.5 py-0 text-[11px] font-bold text-white/80 transition data-[state=active]:bg-white data-[state=active]:text-[#0b2a5c] data-[state=active]:shadow md:text-xs'
+  const tipAnalysis = pick
+    ? `${pick.label} is the strongest value in the ${pick.market} market at ${pick.price.toFixed(2)} (${pick.confidence}% model confidence). ${match.homeTeam.name} come in with ${homeFormStats.wins} wins from their last ${homeFormStats.total || 5}, ${match.awayTeam.name} with ${awayFormStats.wins}.`
+    : 'Our model has no clear edge on this match. Check the odds and tips tabs before you bet.'
+
   return (
     <div className="light-scope flex min-h-0 flex-1 bg-[#eef4ff]">
       {/* LEFT SIDEBAR — Lineups (lg+) */}
@@ -1223,143 +1296,48 @@ export default function MatchDetailPage({ params }: PageProps) {
       <div className="flex-1 min-w-0 overflow-hidden">
       <div className="px-3 py-2 pb-28 md:px-5 md:py-3 md:pb-8">
         {/* Back */}
-        <Button variant="ghost" size="sm" className="mb-2 -ml-2 h-7 text-xs text-muted-foreground hover:text-foreground" asChild>
-          <Link href="/matches"><ArrowLeft className="mr-1 h-3.5 w-3.5" />Matches</Link>
-        </Button>
+        <nav aria-label="Breadcrumb" className="mb-2 flex flex-wrap items-center gap-1 text-[11px] font-semibold text-slate-500">
+          <Link href="/" className="hover:text-[#1d4ed8]">Home</Link>
+          <ChevronRight className="h-3 w-3 text-slate-300" />
+          <Link href="/matches" className="hover:text-[#1d4ed8]">Matches</Link>
+          <ChevronRight className="h-3 w-3 text-slate-300" />
+          <Link
+            href={match.league.slug ? `/competitions/${match.league.slug}` : '/competitions'}
+            className="max-w-[45vw] truncate hover:text-[#1d4ed8]"
+          >
+            {match.league.name}
+          </Link>
+          <ChevronRight className="h-3 w-3 text-slate-300" />
+          <span className="max-w-[45vw] truncate text-[#0b1e46]">
+            {match.homeTeam.name.trim()} vs {match.awayTeam.name.trim()}
+          </span>
+        </nav>
 
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">
 
-        {/* ─── Banner + scoreboard (no hero image) ─── */}
-        <div className="mb-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          {/* Dark banner */}
-          <div
-            className="relative px-4 py-3.5 text-white"
-            style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-100/85">
-                  <FlagIcon countryCode={match.league.countryCode} size="xs" className="shrink-0" title={match.league.country} />
-                  <span className="truncate">{match.league.name}</span>
-                  <span className="text-blue-200/50">– {match.league.country}</span>
-                </div>
-                <h1 className="mt-1 text-xl font-black leading-tight md:text-2xl">
-                  {match.homeTeam.name.trim()} <span className="font-medium text-white/40">vs</span> {match.awayTeam.name.trim()}
-                </h1>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                  {isLive && !isHalftime && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/25 px-2 py-0.5 text-rose-200">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" /> LIVE {liveLabel !== 'LIVE' ? liveLabel : ''}
-                    </span>
-                  )}
-                  {isHalftime && <span className="rounded-full bg-amber-500/25 px-2 py-0.5 text-amber-200">HT</span>}
-                  {isFinished && <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-emerald-200">FULL TIME</span>}
-                  {isPostponed && <span className="rounded-full bg-amber-500/25 px-2 py-0.5 text-amber-200">POSTPONED</span>}
-                  <button onClick={toggleBookmark} aria-label="Bookmark" className="rounded-full p-1 hover:bg-white/10">
-                    <Bookmark className={cn('h-3.5 w-3.5', savedMatch ? 'fill-white text-white' : 'text-white/60')} />
-                  </button>
-                  {notifyState !== 'unsupported' && (
-                    <button onClick={toggleNotify} aria-label="Match alerts" className="rounded-full p-1 hover:bg-white/10 disabled:opacity-50" disabled={notifyState === 'loading'}>
-                      {notifyState === 'subscribed'
-                        ? <BellOff className="h-3.5 w-3.5 text-amber-300" />
-                        : <Bell className="h-3.5 w-3.5 text-white/60" />}
-                    </button>
-                  )}
-                  <button onClick={handleShare} aria-label="Share" className="rounded-full p-1 hover:bg-white/10">
-                    <Share2 className="h-3.5 w-3.5 text-white/60" />
-                  </button>
-                  {shareToast && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200">{shareToast}</span>}
-                </div>
-              </div>
-              <div className="hidden shrink-0 items-center gap-2 sm:flex">
-                <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} size="lg" />
-                <span className="text-[11px] font-black uppercase text-white/40">vs</span>
-                <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} size="lg" />
-              </div>
-            </div>
-          </div>
-
-          {/* White scoreboard card */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-3 sm:px-5 sm:py-4">
-            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-              <TeamLogo teamName={match.homeTeam.name} logoUrl={match.homeTeam.logo} size="md" />
-              <span className="w-full truncate text-[13px] font-bold text-[#0b1e46]">{match.homeTeam.name.trim()}</span>
-              {match.homeTeam.record && <span className="text-[10px] text-slate-400">{match.homeTeam.record}</span>}
-            </div>
-
-            <div className="flex min-w-[116px] flex-col items-center text-center">
-              {isLive || isFinished ? (
-                <>
-                  <span className="font-mono text-2xl font-black leading-none text-[#0b1e46] sm:text-3xl">
-                    {match.homeScore ?? 0} – {match.awayScore ?? 0}
-                  </span>
-                  <span className="mt-1 text-[10px] font-bold uppercase text-slate-500">
-                    {isFinished ? 'Full Time' : liveLabel}
-                  </span>
-                  <span className="mt-0.5 text-[10px] text-slate-400">{formatDate(match.kickoffTime, timezone)}</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[11px] font-semibold text-slate-500">{formatDate(match.kickoffTime, timezone)}</span>
-                  <span className="text-xl font-black tabular-nums leading-tight text-[#0b1e46] sm:text-2xl">
-                    {formatTime(match.kickoffTime, timezone)}
-                  </span>
-                  <span className="text-[10px] font-semibold text-slate-400">{getDayLabel(match.kickoffTime, timezone)}</span>
-                </>
-              )}
-              {(match.venue || match.venueCity) && (
-                <span className="mt-1 flex items-center gap-1 text-[10px] text-slate-500">
-                  <MapPin className="h-2.5 w-2.5" />
-                  <span className="max-w-[140px] truncate">{[match.venue, match.venueCity].filter(Boolean).join(', ')}</span>
-                </span>
-              )}
-              {(match.roundName || match.legInfo) && (
-                <span className="mt-1 rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-bold text-amber-700">
-                  {match.roundName && match.legInfo ? `${match.roundName} · ${match.legInfo}` : match.roundName || match.legInfo}
-                </span>
-              )}
-            </div>
-
-            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-              <TeamLogo teamName={match.awayTeam.name} logoUrl={match.awayTeam.logo} size="md" />
-              <span className="w-full truncate text-[13px] font-bold text-[#0b1e46]">{match.awayTeam.name.trim()}</span>
-              {match.awayTeam.record && <span className="text-[10px] text-slate-400">{match.awayTeam.record}</span>}
-            </div>
-          </div>
-
-          {/* Form strip */}
-          {(match.homeTeam.form || match.awayTeam.form) && (
-            <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2">
-              <div className="flex items-center gap-1">
-                <span className="mr-1 text-[10px] font-semibold uppercase text-slate-400">Form</span>
-                {match.homeTeam.form?.split('').slice(0, 5).map((r, i) => (
-                  <span key={`h${i}`} className={cn('flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white',
-                    r.toUpperCase() === 'W' ? 'bg-emerald-500' : r.toUpperCase() === 'D' ? 'bg-amber-500' : 'bg-rose-500')}>{r.toUpperCase()}</span>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
-                {match.awayTeam.form?.split('').slice(0, 5).map((r, i) => (
-                  <span key={`a${i}`} className={cn('flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white',
-                    r.toUpperCase() === 'W' ? 'bg-emerald-500' : r.toUpperCase() === 'D' ? 'bg-amber-500' : 'bg-rose-500')}>{r.toUpperCase()}</span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ─── AI Best Bet ─── */}
+        {/* ─── Match hero (stadium banner) ─── */}
         <div className="mb-3">
-          <BestBetCard
-            homeTeam={match.homeTeam.name}
-            awayTeam={match.awayTeam.name}
+          <MatchHero
+            homeName={match.homeTeam.name.trim()}
+            awayName={match.awayTeam.name.trim()}
+            homeLogo={match.homeTeam.logo}
+            awayLogo={match.awayTeam.logo}
             homeForm={match.homeTeam.form}
             awayForm={match.awayTeam.form}
-            sport={sport}
-            status={match.status}
-            odds={match.odds || null}
-            markets={match.markets || null}
-            tipsHref="#tips"
+            leagueName={match.league.name}
+            kickoffDate={formatDate(match.kickoffTime, timezone)}
+            kickoffTime={formatTime(match.kickoffTime, timezone)}
+            venue={venueLabel}
+            homePosition={ordinal(homeStanding?.position)}
+            homePoints={homeStanding?.points}
+            awayPosition={ordinal(awayStanding?.position)}
+            awayPoints={awayStanding?.points}
+            isLive={!!isLive}
+            isFinished={isFinished}
+            homeScore={match.homeScore}
+            awayScore={match.awayScore}
+            liveLabel={liveLabel}
           />
         </div>
 
@@ -1379,6 +1357,65 @@ export default function MatchDetailPage({ params }: PageProps) {
             />
           </div>
         )}
+
+        {/* ─── TABS — 5 tabs: Tips | Match | Analysis | Table | News ─── */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="mb-3 flex h-11 w-full gap-0.5 overflow-x-auto rounded-lg bg-[linear-gradient(90deg,#0d2a5c_0%,#14397e_100%)] p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <TabsTrigger value="overview" className={tabTriggerClass}>
+              <BarChart3 className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Match Analysis
+            </TabsTrigger>
+            <TabsTrigger value="stats" className={tabTriggerClass}>
+              <PieChart className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Statistics
+            </TabsTrigger>
+            <TabsTrigger value="standings" className={tabTriggerClass}>
+              <Scale className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Head to Head
+            </TabsTrigger>
+            <TabsTrigger value="form" className={tabTriggerClass}>
+              <TrendingUp className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Team Form
+            </TabsTrigger>
+            <TabsTrigger value="odds" className={tabTriggerClass}>
+              <Activity className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Odds Comparison
+            </TabsTrigger>
+            <TabsTrigger value="tips" className={tabTriggerClass}>
+              <Lightbulb className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Betting Tips
+            </TabsTrigger>
+            <TabsTrigger value="news" className={tabTriggerClass}>
+              <Newspaper className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              News
+            </TabsTrigger>
+          </TabsList>
+
+          {/* ══ OVERVIEW ══ */}
+          <TabsContent value="overview" className="mt-0 space-y-4">
+            <MatchAnalysisGrid
+              homeName={match.homeTeam.name.trim()}
+              awayName={match.awayTeam.name.trim()}
+              homeLogo={match.homeTeam.logo}
+              awayLogo={match.awayTeam.logo}
+              homeForm={match.homeTeam.form}
+              awayForm={match.awayTeam.form}
+              leagueName={match.league.name}
+              dateLabel={formatDate(match.kickoffTime, timezone)}
+              timeLabel={formatTime(match.kickoffTime, timezone)}
+              venue={venueLabel}
+              tv={match.broadcasts?.length ? match.broadcasts.join(', ') : undefined}
+              overview={overviewText}
+              keyFacts={keyFacts}
+              stats={statRows}
+              h2h={{ homeWins: h2hHomeWins, draws: h2hDraws, awayWins: h2hAwayWins, lastLabel: lastMeetingLabel }}
+              tip={{
+                label: pick?.label || 'No clear pick',
+                price: pick?.price || 0,
+                confidence: pick?.confidence || 0,
+                analysis: tipAnalysis,
+              }}
+            />
 
         {/* ─── PROMINENT "ADD TIP" CTA — hidden for finished matches ─── */}
         {!(isFinished || isPostponed) && (
@@ -1407,35 +1444,7 @@ export default function MatchDetailPage({ params }: PageProps) {
           </div>
         )}
 
-        {/* ─── TABS — 5 tabs: Tips | Match | Analysis | Table | News ─── */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-2 flex h-9 w-full gap-0.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <TabsTrigger value="overview" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              Match Preview
-              {isLive && <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />}
-            </TabsTrigger>
-            <TabsTrigger value="stats" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              Statistics
-            </TabsTrigger>
-            <TabsTrigger value="standings" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              Head to Head
-            </TabsTrigger>
-            <TabsTrigger value="tips" className="relative h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              Tips
-              {tips.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-slate-200 px-1 text-[8px] font-black leading-3 text-slate-700">{tips.length}</span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="odds" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              Odds
-            </TabsTrigger>
-            <TabsTrigger value="news" className="h-full min-w-0 flex-1 rounded-md px-1 py-0 text-[10px] font-bold md:text-xs data-[state=active]:bg-[#1d4ed8] data-[state=active]:text-white data-[state=active]:shadow">
-              News
-            </TabsTrigger>
-          </TabsList>
 
-          {/* ══ OVERVIEW ══ */}
-          <TabsContent value="overview" className="mt-0 space-y-4">
             {/* Fan poll: who will win? (works for logged-in & guest users) */}
             <WinnerVote
               matchId={match.id}
@@ -1700,6 +1709,70 @@ export default function MatchDetailPage({ params }: PageProps) {
           </TabsContent>
 
           {/* ══ TIPS ══ */}
+          <TabsContent value="form" className="mt-0 space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              {[
+                { team: match.homeTeam, label: 'Home', tone: 'from-[#b91c1c] to-[#ef4444]', standing: homeStanding },
+                { team: match.awayTeam, label: 'Away', tone: 'from-[#1d4ed8] to-[#3b82f6]', standing: awayStanding },
+              ].map(({ team, label, tone, standing }) => {
+                const results = (team.form || '').replace(/[^WwDdLl]/g, '').slice(-5).toUpperCase().split('')
+                const wins = results.filter(r => r === 'W').length
+                const draws = results.filter(r => r === 'D').length
+                const losses = results.filter(r => r === 'L').length
+                return (
+                  <div key={label} className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+                    <div className={cn('flex items-center gap-2 bg-gradient-to-r px-3 py-2.5 text-white', tone)}>
+                      <TeamLogo teamName={team.name} logoUrl={team.logo} size="sm" />
+                      <span className="truncate text-sm font-bold">{team.name}</span>
+                      <span className="ml-auto text-[10px] font-semibold uppercase text-white/80">{label}</span>
+                    </div>
+                    <div className="space-y-2 p-3">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {results.length ? results.map((r, i) => (
+                          <span key={i} className={cn(
+                            'flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white',
+                            r === 'W' ? 'bg-emerald-500' : r === 'D' ? 'bg-amber-500' : 'bg-rose-500',
+                          )}>{r}</span>
+                        )) : <span className="text-[11px] text-slate-400">No form data</span>}
+                      </div>
+                      <p className="text-[12px] text-slate-600">
+                        Last {results.length || 0}: <strong className="text-[#0b1e46]">{wins}W</strong> · {draws}D · {losses}L
+                      </p>
+                      {standing && (
+                        <p className="text-[12px] text-slate-600">
+                          Position {ordinal(standing.position) || '-'} · {standing.points} pts from {standing.played} games
+                        </p>
+                      )}
+                      {team.record && <p className="text-[11px] text-slate-500">Record: {team.record}</p>}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {h2hGames.length > 0 && (
+              <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+                <div className="bg-[linear-gradient(90deg,#0d2a5c_0%,#1b4f9c_100%)] px-3 py-2.5 text-sm font-bold text-white">
+                  Recent meetings
+                </div>
+                <ul className="divide-y divide-[#eef3fd]">
+                  {h2hGames.slice(0, 5).map((game, i) => (
+                    <li key={i} className="flex items-center gap-2 px-3 py-2 text-[12px]">
+                      <span className="w-14 shrink-0 text-[10px] text-slate-400">
+                        {game.date ? new Date(game.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-right font-semibold text-[#0b1e46]">{game.home.name}</span>
+                      <span className="shrink-0 rounded bg-[#eaf1fe] px-2 py-0.5 font-mono font-bold text-[#1d4ed8]">
+                        {game.home.score ?? 0} - {game.away.score ?? 0}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-semibold text-[#0b1e46]">{game.away.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </TabsContent>
+
           <TabsContent value="tips" id="tips" className="mt-0 space-y-4">
             {/* Top "Add a Tip" CTA inside the Tips tab — hidden for finished matches */}
             {!(isFinished || isPostponed) ? (
@@ -2269,6 +2342,15 @@ export default function MatchDetailPage({ params }: PageProps) {
           {/* ─── RIGHT RAIL (xl+) ─── */}
           <aside className="hidden xl:block">
             <div className="sticky top-4 space-y-4">
+              {pick && (
+                <MatchPredictionCard
+                  label={pick.label}
+                  price={pick.price}
+                  confidence={pick.confidence}
+                  market={pick.market}
+                  href="#tips"
+                />
+              )}
               <BetWinnersSidebar />
               <MatchInfoRail
                 match={match!}
@@ -2281,6 +2363,7 @@ export default function MatchDetailPage({ params }: PageProps) {
                 isPostponed={isPostponed}
                 openTipWithPrefill={openTipWithPrefill}
               />
+              <QuickLinksCard />
             </div>
           </aside>
         </div>
