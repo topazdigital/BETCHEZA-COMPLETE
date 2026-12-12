@@ -34,6 +34,17 @@ export async function GET(req: NextRequest) {
       return s === 'scheduled' || s === 'upcoming' || s === 'live' || s === 'halftime' || s === 'extra_time' || s === '';
     });
 
+    // Cached matches can carry a stale "live" status for months. Drop any
+    // match whose kickoff passed more than 6 hours ago.
+    const nowMs = Date.now();
+    const STALE_MS = 6 * 60 * 60 * 1000;
+    matches = matches.filter(m => {
+      const kickoff = m.kickoffTime;
+      if (!kickoff) return true;
+      const t = new Date(kickoff).getTime();
+      return Number.isNaN(t) || nowMs - t < STALE_MS;
+    });
+
     if (sport) {
       const sl = sport.toLowerCase();
       matches = matches.filter(m => {

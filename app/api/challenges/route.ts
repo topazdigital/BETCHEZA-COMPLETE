@@ -180,6 +180,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Match details are required' }, { status: 400 });
     }
 
+    // Never open a challenge on a finished match or one that kicked off long ago.
+    const snapshotStatus = (body.matchSnapshot.status || '').toLowerCase();
+    const snapshotKickoff = body.matchSnapshot.kickoff ? new Date(body.matchSnapshot.kickoff).getTime() : 0;
+    const finishedStatuses = ['finished', 'full-time', 'fulltime', 'ft', 'complete', 'completed', 'ended', 'aet', 'pen'];
+    if (finishedStatuses.some(s => snapshotStatus === s || snapshotStatus.includes(s))) {
+      return NextResponse.json({ error: 'This match has finished. Pick an upcoming match.' }, { status: 400 });
+    }
+    if (snapshotKickoff && Date.now() - snapshotKickoff > 15 * 60 * 1000) {
+      return NextResponse.json({ error: 'This match has already started. Pick a match that has not kicked off.' }, { status: 400 });
+    }
+
     const picks: PickSelection[] = body.picks?.length
       ? body.picks
       : body.challengerPick

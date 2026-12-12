@@ -119,12 +119,26 @@ function formatKickoff(iso: string | null, timezone = 'Africa/Nairobi'): string 
   } catch { return iso; }
 }
 
+// A match can run for hours, but after this window it cannot still be live.
+// Old battles that never got a result must not show as live or upcoming.
+const MATCH_STALE_MS = 6 * 60 * 60 * 1000;
+const NO_KICKOFF_STALE_MS = 24 * 60 * 60 * 1000;
+
+function challengeIsStale(c: Challenge, now = Date.now()): boolean {
+  if (c.status !== 'active' && c.status !== 'pending') return false;
+  const kickoff = parseKickoff(c.matchKickoff);
+  const anchor = kickoff ? kickoff.getTime() : new Date(c.createdAt).getTime();
+  if (!anchor || Number.isNaN(anchor)) return false;
+  return now - anchor > (kickoff ? MATCH_STALE_MS : NO_KICKOFF_STALE_MS);
+}
+
 function countdown(iso: string | null): string {
   if (!iso) return '';
   const d = parseKickoff(iso);
   if (!d) return '';
   const diff = d.getTime() - Date.now();
-  if (diff <= -60 * 1000) return 'In Progress'; // 1+ min past kickoff → in progress
+  if (diff <= -MATCH_STALE_MS) return 'Ended';
+  if (diff <= -60 * 1000) return 'In progress'; // 1+ min past kickoff → in progress
   if (diff <= 0) return 'Kick-off!';
   const h = Math.floor(diff / 3600000);
   const m = Math.floor((diff % 3600000) / 60000);
@@ -1348,7 +1362,7 @@ export default function ChallengesPage() {
 
   // Live data for active challenges via SSE (real-time, no polling)
   const liveIds = useMemo(
-    () => all.filter(c => c.status === 'active').map(c => c.matchId).filter(Boolean),
+    () => all.filter(c => c.status === 'active' && !challengeIsStale(c)).map(c => c.matchId).filter(Boolean),
     [all]
   );
   const handleAllFinished = useCallback(() => {
@@ -1357,8 +1371,10 @@ export default function ChallengesPage() {
 
   const liveMap = useLiveStream(liveIds, handleAllFinished);
 
-  const activeChallenges = all.filter(c => c.status === 'active');
-  const pendingChallenges = all.filter(c => c.status === 'pending');
+  // Hide old battles that still await a result. The store cancels them too,
+  // but the page must never show a backdated match as live or upcoming.
+  const activeChallenges = all.filter(c => c.status === 'active' && !challengeIsStale(c));
+  const pendingChallenges = all.filter(c => c.status === 'pending' && !challengeIsStale(c));
 
   // Split active challenges into truly live (match in progress) vs upcoming (not started yet).
   const trulyLive = activeChallenges.filter(c => {
@@ -1420,7 +1436,7 @@ export default function ChallengesPage() {
     pending: pendingChallenges.length,
     settled: all.filter(c => c.status === 'settled').length,
     history: myHistory.length,
-    all: all.filter(c => c.status !== 'cancelled').length,
+    all: all.filter(c => c.status !== 'cancelled' && !challengeIsStale(c)).length,
   };
 
   // Auto-switch to pending tab only if there are truly NO active challenges at all
@@ -1430,6 +1446,7 @@ export default function ChallengesPage() {
 
   const filtered = all.filter(c => {
     if (tab === 'history') return false;
+    if (challengeIsStale(c)) return false;
     if (tab !== 'all' && c.status !== tab) return false;
     if (tab === 'all' && c.status === 'cancelled') return false;
     if (tab === 'active') {
@@ -1460,13 +1477,13 @@ export default function ChallengesPage() {
   const leaderboard = useMemo(() => buildLeaderboard(all), [all]);
 
   const featured = useMemo(() => {
-    const pool = all.filter(c => (c.status === 'active' || c.status === 'pending') && c.stakeKes > 0);
+    const pool = all.filter(c => (c.status === 'active' || c.status === 'pending') && c.stakeKes > 0 && !challengeIsStale(c));
     pool.sort((a, b) => b.stakeKes - a.stakeKes);
-    return pool[0] || all.find(c => c.status === 'active') || all.find(c => c.status === 'pending') || null;
+    return pool[0] || all.find(c => c.status === 'active' && !challengeIsStale(c)) || all.find(c => c.status === 'pending' && !challengeIsStale(c)) || null;
   }, [all]);
 
   const topPrize = useMemo(
-    () => all.reduce((max, c) => (c.status === 'active' || c.status === 'pending') ? Math.max(max, potFor(c)) : max, 0),
+    () => all.reduce((max, c) => ((c.status === 'active' || c.status === 'pending') && !challengeIsStale(c)) ? Math.max(max, potFor(c)) : max, 0),
     [all]
   );
 
@@ -1663,10 +1680,10 @@ export default function ChallengesPage() {
                       <div className="mt-1 text-[10px] text-[#93a7ca]">
                         {c.status === 'pending'
                           ? `⏱ ${c.matchKickoff ? `Kick-off ${countdown(c.matchKickoff)}` : 'Waiting for opponent'}`
-                          : `⚔️ ${c.challengedId ? 'Battle in progress' : 'Waiting for opponent'}`}
+                          : `⚔️ ${trulyLive.some(x => x.id === c.id) ? 'Live now' : 'Awaiting result'}`}
                       </div>
                       <button onClick={() => handleJoin(c)} className="chz-btn-gold mt-3 w-full py-1.5 text-xs">
-                        {c.status === 'pending' ? 'Join Now →' : 'Watch Live →'}
+                        {c.status === 'pending' ? 'Join Now →' : 'View Battle →'}
                       </button>
                     </div>
                   ))}
@@ -1826,7 +1843,7 @@ export default function ChallengesPage() {
                     {inProgressCards.length > 0 && (
                       <div>
                         <div className="flex items-center gap-2 mb-2">
-                          <span className="text-[10px] font-extrabold text-[#a9bce0] uppercase tracking-wider">⚔️ In Progress</span>
+                          <span className="text-[10px] font-extrabold text-[#a9bce0] uppercase tracking-wider">⏱ Awaiting Result</span>
                           <div className="h-px flex-1 bg-white/10" />
                         </div>
                         <div className="space-y-3">{renderCards(inProgressCards)}</div>

@@ -2,7 +2,7 @@
 // Each challenge is tied to ONE real match from the site's matches cache.
 // File/memory fallback when DB is unavailable.
 
-import { query, getPool } from './db';
+import { query, execute, getPool } from './db';
 import { getFakeTipsters, isFakeUserId } from './fake-tipsters';
 import { getBalance, debit, credit } from './wallet-store';
 import { pickOptionsForSport, evaluatePick, parsePicks, calcPoints, maxPoints } from './challenge-picks';
@@ -440,6 +440,11 @@ export async function acceptChallenge(
   const ch = await getChallengeById(id);
   if (!ch) return { ok: false, error: 'Challenge not found' };
   if (ch.status !== 'pending') return { ok: false, error: 'Challenge is no longer open' };
+  // A match that already kicked off cannot take new predictions.
+  const acceptKickoff = toUtcMs(ch.matchKickoff);
+  if (acceptKickoff > 0 && Date.now() - acceptKickoff > 15 * 60 * 1000) {
+    return { ok: false, error: 'This match has already started. Choose a match that has not kicked off.' };
+  }
   if (ch.challengerId === userId) return { ok: false, error: 'You cannot accept your own challenge' };
   if (ch.challengedId && ch.challengedId !== userId) return { ok: false, error: 'This challenge is reserved for another user' };
 
@@ -723,6 +728,165 @@ function isStatusFinished(status: string): boolean {
   return false;
 }
 
+// ─── Stale challenge cleanup ─────────────────────────────────────────────────
+
+// No match can still be live this long after kickoff. Battles older than this
+// that never received a result are closed instead of showing as live forever.
+const MATCH_STALE_MS = 6 * 60 * 60 * 1000;
+const NO_KICKOFF_STALE_MS = 24 * 60 * 60 * 1000;
+
+function toUtcMs(value: string | null | undefined): number {
+  if (!value) return 0;
+  const s = String(value).trim();
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(' ', 'T') + 'Z' : s;
+  const ms = new Date(iso).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+export function isChallengeStale(c: Challenge, now = Date.now()): boolean {
+  if (c.status !== 'active' && c.status !== 'pending') return false;
+  const kickoff = toUtcMs(c.matchKickoff);
+  if (kickoff > 0) return now - kickoff > MATCH_STALE_MS;
+  const created = toUtcMs(c.createdAt);
+  return created > 0 && now - created > NO_KICKOFF_STALE_MS;
+}
+
+/**
+ * Close a stale challenge and refund locked stakes.
+ * The row is claimed with a conditional update first, so two cron runs that
+ * see the same stale challenge cannot refund it twice.
+ */
+interface StaleRefundInfo {
+  id: number;
+  escrowStatus: string;
+  challengerId: number;
+  challengedId: number | null;
+  stakeKes: number;
+  isFake: boolean;
+  homeTeam: string;
+  awayTeam: string;
+}
+
+// Money moves only after the row is claimed, so two cron runs cannot refund twice.
+// Fake battles move no money.
+function refundStaleStakes(c: StaleRefundInfo, reason: string): void {
+  if (c.isFake || c.stakeKes <= 0) return;
+  const locked = c.escrowStatus === 'challenger_locked' || c.escrowStatus === 'both_locked';
+  if (locked && !isFakeUserId(c.challengerId)) {
+    credit(c.challengerId, c.stakeKes, {
+      type: 'refund',
+      description: `Challenge cancelled, no result: ${c.homeTeam} vs ${c.awayTeam}`,
+      meta: { challengeId: c.id, reason },
+    });
+  }
+  if (c.escrowStatus === 'both_locked' && c.challengedId && !isFakeUserId(c.challengedId)) {
+    credit(c.challengedId, c.stakeKes, {
+      type: 'refund',
+      description: `Challenge cancelled, no result: ${c.homeTeam} vs ${c.awayTeam}`,
+      meta: { challengeId: c.id, reason },
+    });
+  }
+}
+
+function refundInfoOf(c: Challenge): StaleRefundInfo {
+  return {
+    id: c.id,
+    escrowStatus: c.escrowStatus,
+    challengerId: c.challengerId,
+    challengedId: c.challengedId,
+    stakeKes: c.stakeKes,
+    isFake: c.isFake,
+    homeTeam: c.matchHomeTeam,
+    awayTeam: c.matchAwayTeam,
+  };
+}
+
+async function closeStaleChallenge(c: Challenge, reason: string): Promise<boolean> {
+  if (hasDb()) {
+    try {
+      const res = await execute(
+        `UPDATE challenges
+         SET status='cancelled', escrow_status='refunded', match_status='finished', updated_at=NOW()
+         WHERE id=? AND status IN ('pending','active')`,
+        [c.id],
+      );
+      if (res.affectedRows === 0) return false;
+    } catch (e) {
+      console.error('[closeStaleChallenge DB]', e);
+      return false;
+    }
+  } else {
+    const fs = loadFile();
+    const idx = fs.challenges.findIndex(x => x.id === c.id);
+    if (idx < 0 || !['pending', 'active'].includes(fs.challenges[idx].status)) return false;
+    fs.challenges[idx] = {
+      ...fs.challenges[idx],
+      status: 'cancelled',
+      escrowStatus: 'refunded',
+      matchStatus: 'finished',
+      updatedAt: new Date().toISOString(),
+    };
+    persistFile();
+  }
+
+  refundStaleStakes(refundInfoOf(c), reason);
+  return true;
+}
+
+/**
+ * Close every stale row in the DB, not only the 100 newest rows returned by
+ * getChallenges(). Safe to run on each settlement pass.
+ */
+async function sweepStaleChallengesInDb(reason: string): Promise<number> {
+  if (!hasDb()) return 0;
+  try {
+    const { rows } = await query<{
+      id: number; escrow_status: string; challenger_id: number; challenged_id: number | null;
+      stake_kes: number; is_fake: number; match_home_team: string; match_away_team: string;
+    }>(
+      `SELECT id, escrow_status, challenger_id, challenged_id, stake_kes, is_fake,
+              match_home_team, match_away_team
+       FROM challenges
+       WHERE status IN ('pending','active')
+         AND (
+           (match_kickoff IS NOT NULL AND match_kickoff < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 6 HOUR))
+           OR (match_kickoff IS NULL AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR))
+         )
+       LIMIT 200`,
+      [],
+    );
+
+    let closed = 0;
+    for (const r of rows) {
+      const info: StaleRefundInfo = {
+        id: Number(r.id),
+        escrowStatus: String(r.escrow_status || 'none'),
+        challengerId: Number(r.challenger_id),
+        challengedId: r.challenged_id ? Number(r.challenged_id) : null,
+        stakeKes: Number(r.stake_kes || 0),
+        isFake: Boolean(Number(r.is_fake)),
+        homeTeam: String(r.match_home_team || ''),
+        awayTeam: String(r.match_away_team || ''),
+      };
+      try {
+        const res = await execute(
+          `UPDATE challenges
+           SET status='cancelled', escrow_status='refunded', match_status='finished', updated_at=NOW()
+           WHERE id=? AND status IN ('pending','active')`,
+          [info.id],
+        );
+        if (res.affectedRows === 0) continue;
+        refundStaleStakes(info, reason);
+        closed++;
+      } catch { /* try the next row */ }
+    }
+    return closed;
+  } catch (e) {
+    console.error('[sweepStaleChallenges]', e);
+    return 0;
+  }
+}
+
 export async function settlePendingChallenges(): Promise<{ settled: number; cancelled: number; skipped: number; errors: number }> {
   await ensureMigrated();
 
@@ -733,9 +897,18 @@ export async function settlePendingChallenges(): Promise<{ settled: number; canc
 
   let settled = 0; let cancelled = 0; let skipped = 0; let errors = 0;
 
+  // Close all stale rows first, including rows beyond the 100-row fetch limit.
+  cancelled += await sweepStaleChallengesInDb('match started more than 6 hours ago');
+
   // ── Settle active challenges whose matches are finished ───────────────────
   for (const c of active) {
     if (!c.challengedPick || !c.matchId) { skipped++; continue; }
+    // No result after 6 hours? Close it so it stops showing as live.
+    if (isChallengeStale(c)) {
+      const closed = await closeStaleChallenge(c, 'match result unavailable after 6 hours');
+      if (closed) cancelled++; else skipped++;
+      continue;
+    }
     try {
       const match = await fetchMatchResult(c.matchId);
       // The status-sync cron already writes a normalised match_status to the
@@ -758,6 +931,11 @@ export async function settlePendingChallenges(): Promise<{ settled: number; canc
   // No opponent accepted — refund challenger stake and close the challenge.
   for (const c of pending) {
     if (!c.matchId) { skipped++; continue; }
+    if (isChallengeStale(c)) {
+      const closed = await closeStaleChallenge(c, 'match started more than 6 hours ago with no opponent');
+      if (closed) cancelled++; else skipped++;
+      continue;
+    }
     try {
       const match = await fetchMatchResult(c.matchId);
       const dbSaysFinished = isStatusFinished(c.matchStatus);
