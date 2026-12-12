@@ -135,91 +135,107 @@ export function WinnerVote({
   ];
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Trophy className="h-3.5 w-3.5 text-primary" />
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground">
-            Who will win?
-          </h3>
+    <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+      {/* Navy header — same band as the other match-page cards */}
+      <div className="flex items-center justify-between gap-2 bg-[linear-gradient(100deg,#0b2450_0%,#123a86_100%)] px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/15">
+            <Trophy className="h-3.5 w-3.5 text-amber-300" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-extrabold uppercase tracking-wide text-white">
+              Who will win?
+            </p>
+            <p className="text-[9.5px] font-semibold text-blue-200">Crowd poll</p>
+          </div>
         </div>
-        <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
           <Users className="h-3 w-3" />
-          <span>{totals.total.toLocaleString()} {totals.total === 1 ? "vote" : "votes"}</span>
-        </div>
+          {totals.total.toLocaleString()} {totals.total === 1 ? "vote" : "votes"}
+        </span>
       </div>
 
-      {/* Always 3-column on mobile for compactness, consistent layout */}
-      <div className={cn("grid gap-1.5", allowDraw ? "grid-cols-3" : "grid-cols-2")}>
-        {buttons.map(({ pick, label, logo, pctVal, count }) => {
-          const isMine = myVote === pick;
-          const disabled = hasVoted || submitting !== null || locked;
-          const revealResults = hasVoted || locked;
-          return (
-            <button
-              key={pick}
-              type="button"
-              onClick={() => cast(pick)}
-              disabled={disabled}
-              className={cn(
-                "group relative overflow-hidden rounded-lg border p-2 text-center transition-all",
-                "border-border bg-background",
-                !disabled && "hover:border-primary hover:bg-primary/5",
-                isMine && "border-primary bg-primary/10",
-                disabled && !isMine && "opacity-75",
-              )}
-            >
-              {revealResults && (
-                <div
-                  className={cn(
-                    "absolute inset-y-0 left-0 -z-0",
-                    isMine ? "bg-primary/20" : "bg-muted",
+      <div className="p-2.5">
+        <div className={cn("grid gap-2", allowDraw ? "grid-cols-3" : "grid-cols-2")}>
+          {buttons.map(({ pick, label, logo, pctVal, count }) => {
+            const isMine = myVote === pick;
+            const disabled = hasVoted || submitting !== null || locked;
+            const revealResults = hasVoted || locked;
+            return (
+              <button
+                key={pick}
+                type="button"
+                onClick={() => cast(pick)}
+                disabled={disabled}
+                title={count > 0 ? `${count} ${count === 1 ? "vote" : "votes"}` : undefined}
+                className={cn(
+                  "group relative overflow-hidden rounded-lg border bg-[#f6f9ff] px-1.5 pb-2.5 pt-2 text-center transition-all",
+                  isMine
+                    ? "border-[#1d4ed8] bg-white ring-2 ring-[#1d4ed8]/20"
+                    : "border-slate-200",
+                  !disabled && !isMine && "hover:-translate-y-0.5 hover:border-[#1d4ed8]/50 hover:bg-white hover:shadow-sm motion-reduce:transform-none",
+                  disabled && !isMine && "opacity-80",
+                )}
+              >
+                <span className="flex flex-col items-center gap-1">
+                  {pick === "draw" ? (
+                    <span
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded-full border-2 text-[13px] font-black",
+                        isMine
+                          ? "border-[#1d4ed8] bg-[#1d4ed8] text-white"
+                          : "border-slate-200 bg-white text-slate-500 group-hover:border-[#1d4ed8]/60 group-hover:text-[#1d4ed8]",
+                      )}
+                    >
+                      X
+                    </span>
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center">
+                      <TeamLogo teamName={label} logoUrl={logo} size="sm" />
+                    </span>
                   )}
-                  style={{ width: `${pctVal}%` }}
-                  aria-hidden
-                />
-              )}
-
-              <div className="relative z-10 flex flex-col items-center gap-1">
-                {pick === "draw" ? (
-                  <div className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full border-2 font-black text-base",
-                    isMine
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-muted text-muted-foreground group-hover:border-primary group-hover:text-primary",
-                  )}>
-                    X
-                  </div>
-                ) : (
-                  <TeamLogo teamName={label} logoUrl={logo} size="sm" />
-                )}
-                <span className="w-full truncate text-[10px] font-medium text-foreground leading-tight">{label}</span>
-                {revealResults ? (
-                  <span className="text-xs font-bold tabular-nums text-foreground">{pctVal}%</span>
-                ) : (
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-primary opacity-0 transition-opacity group-hover:opacity-100">
-                    Vote
+                  <span className="w-full truncate text-[10.5px] font-bold leading-tight text-[#0b1e46]">
+                    {label}
                   </span>
+                  {revealResults ? (
+                    <span className="flex items-center gap-1 text-[15px] font-black leading-none tabular-nums text-[#1d4ed8]">
+                      {pctVal}%
+                      {isMine && <CheckCircle2 className="h-3 w-3" />}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-[#eaf1fe] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-[#1d4ed8]">
+                      Vote
+                    </span>
+                  )}
+                </span>
+                {revealResults && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-x-0 bottom-0 h-1",
+                      isMine ? "bg-[#1d4ed8]" : "bg-[#c7d9f8]",
+                    )}
+                    style={{ width: `${pctVal}%` }}
+                  />
                 )}
-                {isMine && <CheckCircle2 className="h-3 w-3 text-primary" />}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
 
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        {isLoading
-          ? "Loading votes…"
-          : locked
-            ? "Voting closed — match started."
-            : hasVoted
-              ? "Thanks! Results update live."
-              : "One vote per device · no login needed."}
-      </p>
-      {flash && (
-        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">{flash}</p>
-      )}
+        <p className="mt-2 flex items-center gap-1 text-[10.5px] font-medium text-slate-500">
+          {isLoading
+            ? "Loading votes…"
+            : locked
+              ? "Voting closed — match started."
+              : hasVoted
+                ? "Thanks! Results update live."
+                : "One vote per device · no login needed."}
+        </p>
+        {flash && (
+          <p className="mt-1 text-[10.5px] font-semibold text-amber-600">{flash}</p>
+        )}
+      </div>
     </div>
   );
 }

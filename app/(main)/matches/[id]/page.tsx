@@ -30,11 +30,11 @@ import { cn } from "@/lib/utils"
 import { teamHref, playerHref, tipsterHref, slugify } from "@/lib/utils/slug"
 import { ALL_LEAGUES } from "@/lib/sports-data"
 import { resolveLeagueSlug } from "@/lib/league-aliases"
+import { leagueDisplayName } from "@/lib/utils/league-name"
 import { formatTime, formatDate, getBrowserTimezone, getDayLabel } from "@/lib/utils/timezone"
 import { FlagIcon } from "@/components/ui/flag-icon"
 import { liveStatusLabel } from "@/lib/utils/live-status"
 import { matchToSlug } from "@/lib/utils/match-url"
-import { AIMatchPrediction } from "@/components/ai/ai-match-prediction"
 import { AIMultiMarket } from "@/components/ai/ai-multi-market"
 import { AddTipForm } from "@/components/matches/add-tip-form"
 import { MatchFacts } from "@/components/matches/match-facts"
@@ -1337,7 +1337,7 @@ export default function MatchDetailPage({ params }: PageProps) {
             href={match.league.slug ? `/competitions/${match.league.slug}` : '/competitions'}
             className="max-w-[45vw] truncate hover:text-[#1d4ed8]"
           >
-            {match.league.name}
+            {leagueDisplayName(match.league.name)}
           </Link>
           <ChevronRight className="h-3 w-3 text-slate-300" />
           <span className="max-w-[45vw] truncate text-[#0b1e46]">
@@ -1530,20 +1530,6 @@ export default function MatchDetailPage({ params }: PageProps) {
               kickoffTime={match.kickoffTime}
             />
 
-            {/* AI Auto-Prediction */}
-            <AIMatchPrediction
-              homeTeam={match.homeTeam.name}
-              awayTeam={match.awayTeam.name}
-              sportSlug={sport}
-              odds={match.odds || null}
-              homeForm={match.homeTeam.form}
-              awayForm={match.awayTeam.form}
-              h2h={data.h2h}
-              markets={match.markets || null}
-              matchId={match.id}
-              isFinished={isFinished}
-            />
-
             {/* Match Facts — trends from form + H2H (like OddsPortal Match Facts) */}
             <MatchFacts
               homeTeam={match.homeTeam}
@@ -1571,51 +1557,84 @@ export default function MatchDetailPage({ params }: PageProps) {
               } : null}
             />
 
-            {/* Tips Preview */}
+            {/* Tips Preview — same card style as the rest of the match page */}
             {tips.length > 0 && (
-              <Card className="overflow-hidden border-amber-500/20">
-                <div className="flex items-center justify-between px-4 pt-4 pb-3 bg-gradient-to-r from-amber-500/10 to-transparent">
-                  <h3 className="flex items-center gap-2 text-sm font-bold">
-                    <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
-                    Expert Tips
-                    <Badge className="bg-amber-500/20 text-amber-600 border-amber-500/30 text-[10px]">{tips.length} predictions</Badge>
-                  </h3>
-                  <Button variant="ghost" size="sm" className="text-xs h-7 text-amber-600 hover:text-amber-700" onClick={() => setActiveTab('tips')}>
-                    View all <ChevronRight className="h-3 w-3 ml-0.5" />
-                  </Button>
+              <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+                <div className="flex items-center justify-between gap-2 bg-[linear-gradient(100deg,#0b2450_0%,#123a86_100%)] px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/15">
+                      <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                    </span>
+                    <p className="truncate text-[12px] font-extrabold uppercase tracking-wide text-white">
+                      Expert Tips
+                    </p>
+                    <span className="shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold text-[#0b2450]">
+                      {tips.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('tips')}
+                    className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/15 px-2 py-1 text-[10px] font-bold text-white transition hover:bg-white/25"
+                  >
+                    View all
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
                 </div>
-                <CardContent className="p-3 space-y-2">
-                  {tips.slice(0, 2).map((tip, i) => (
-                    <div key={i} className="flex items-center gap-3 rounded-xl border border-border/40 bg-muted/30 px-3 py-2.5">
-                      <Avatar className="h-8 w-8 shrink-0">
-                        <AvatarFallback className="text-xs font-bold bg-primary/10 text-primary">
+                <div className="space-y-1.5 p-2.5">
+                  {tips.slice(0, 3).map((tip, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-[#f6f9ff] px-2.5 py-2"
+                    >
+                      <Avatar className="h-8 w-8 shrink-0 border border-white shadow-sm">
+                        <AvatarImage src={tip.tipster.avatar} alt={tip.tipster.displayName} />
+                        <AvatarFallback className="bg-[#eaf1fe] text-[10px] font-bold text-[#1d4ed8]">
                           {tip.tipster.displayName.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-semibold">{tip.tipster.displayName}</span>
-                          {tip.tipster.isPremium && <Badge className="h-4 text-[9px] bg-amber-500/20 text-amber-600 border-0">PRO</Badge>}
-                          <span className="text-[10px] text-muted-foreground">• {tip.tipster.winRate}% win rate</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <span className="truncate text-[11.5px] font-bold leading-tight text-[#0b1e46]">
+                            {tip.tipster.displayName}
+                          </span>
+                          {tip.tipster.isPremium && (
+                            <span className="shrink-0 rounded bg-amber-400 px-1 py-px text-[8.5px] font-extrabold text-[#0b2450]">
+                              PRO
+                            </span>
+                          )}
+                          <span className="shrink-0 text-[9.5px] font-semibold text-slate-400">
+                            {tip.tipster.winRate}% win
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-sm font-bold text-primary">{tip.prediction}</span>
-                          <span className="text-xs text-muted-foreground">@ {tip.odds.toFixed(2)}</span>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <span className="min-w-0 truncate text-[12px] font-bold text-[#0b2450]">
+                            {tip.prediction}
+                          </span>
+                          <span className="shrink-0 rounded bg-[#eaf1fe] px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#1d4ed8]">
+                            @ {tip.odds.toFixed(2)}
+                          </span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-xs font-bold text-emerald-500">{tip.confidence}%</div>
-                        <div className="text-[9px] text-muted-foreground">confident</div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[13px] font-black leading-none text-[#16a34a]">
+                          {tip.confidence}%
+                        </p>
+                        <p className="text-[9px] font-semibold text-slate-400">confidence</p>
                       </div>
                     </div>
                   ))}
-                  {tips.length > 2 && (
-                    <button onClick={() => setActiveTab('tips')} className="w-full py-2 text-xs text-amber-600 hover:text-amber-700 font-medium text-center rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-colors">
-                      +{tips.length - 2} more tips →
+                  {tips.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tips')}
+                      className="w-full rounded-lg border border-dashed border-[#c7d9f8] py-1.5 text-[10.5px] font-bold text-[#1d4ed8] transition hover:bg-[#f2f7ff]"
+                    >
+                      +{tips.length - 3} more tips
                     </button>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             )}
 
             {/* Match Events — full timeline inline in Match tab */}
@@ -2443,7 +2462,7 @@ export default function MatchDetailPage({ params }: PageProps) {
                 <PreMatchRailCard
                   kickoffTime={String(match.kickoffTime)}
                   timezone={timezone}
-                  leagueName={match.league.name}
+                  leagueName={leagueDisplayName(match.league.name)}
                   leagueId={(match.league as { id?: number }).id}
                   leagueSlug={match.league.slug}
                   homeName={match.homeTeam.name.trim()}
@@ -2587,51 +2606,65 @@ function UpcomingMatchesPanel({
   if (isLoading || upcoming.length === 0) return null
 
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-bold">
-            <Calendar className="h-4 w-4 text-primary" />
-            Upcoming in {leagueName}
-          </h3>
-          <Button asChild variant="ghost" size="sm" className="text-xs h-7">
-            <Link href="/matches">All matches</Link>
-          </Button>
+    <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-2 bg-[linear-gradient(100deg,#0b2450_0%,#123a86_100%)] px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/15">
+            <Calendar className="h-3.5 w-3.5 text-blue-200" />
+          </span>
+          <p className="min-w-0 truncate text-[12px] font-extrabold text-white">
+            Upcoming in <span className="font-black">{leagueDisplayName(leagueName)}</span>
+          </p>
         </div>
-        <div className="space-y-2">
-          {upcoming.map((m) => {
-            const mAny = m as unknown as {
-              id: string
-              homeTeam: { name: string; logo?: string }
-              awayTeam: { name: string; logo?: string }
-              kickoffTime: string
-            }
-            return (
-              <Link
-                key={mAny.id}
-                href={`/matches/${matchToSlug(mAny.id, mAny.homeTeam.name, mAny.awayTeam.name)}`}
-                className="flex items-center gap-3 rounded-xl border border-border/40 bg-muted/30 px-3 py-2.5 hover:bg-muted/50 transition-colors"
-              >
-                <div className="flex flex-1 items-center justify-end gap-2 min-w-0">
-                  <span className="text-xs font-semibold truncate">{mAny.homeTeam.name}</span>
-                  <TeamLogo teamName={mAny.homeTeam.name} logoUrl={mAny.homeTeam.logo} size="sm" />
-                </div>
-                <div className="flex flex-col items-center min-w-[64px]">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                    {getDayLabel(mAny.kickoffTime, timezone)}
+        <Link
+          href="/matches"
+          className="shrink-0 rounded-full bg-white/15 px-2 py-1 text-[10px] font-bold text-white transition hover:bg-white/25"
+        >
+          All matches
+        </Link>
+      </div>
+      <div className="divide-y divide-slate-100">
+        {upcoming.map((m) => {
+          const mAny = m as unknown as {
+            id: string
+            homeTeam: { name: string; logo?: string }
+            awayTeam: { name: string; logo?: string }
+            kickoffTime: string
+          }
+          return (
+            <Link
+              key={mAny.id}
+              href={`/matches/${matchToSlug(mAny.id, mAny.homeTeam.name, mAny.awayTeam.name)}`}
+              className="flex items-center gap-2 px-2.5 py-2 transition-colors hover:bg-[#f6f9ff]"
+            >
+              <span className="flex w-11 shrink-0 flex-col items-center rounded-md bg-[#eef4ff] py-1">
+                <span className="text-[8.5px] font-bold uppercase leading-none text-slate-500">
+                  {getDayLabel(mAny.kickoffTime, timezone)}
+                </span>
+                <span className="mt-0.5 text-[11px] font-extrabold leading-none tabular-nums text-[#0b2450]">
+                  {formatTime(mAny.kickoffTime, timezone)}
+                </span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <TeamLogo teamName={mAny.homeTeam.name} logoUrl={mAny.homeTeam.logo} size="xs" />
+                  <span className="truncate text-[11.5px] font-semibold text-[#0b1e46]">
+                    {mAny.homeTeam.name}
                   </span>
-                  <span className="text-xs font-mono">{formatTime(mAny.kickoffTime, timezone)}</span>
-                </div>
-                <div className="flex flex-1 items-center gap-2 min-w-0">
-                  <TeamLogo teamName={mAny.awayTeam.name} logoUrl={mAny.awayTeam.logo} size="sm" />
-                  <span className="text-xs font-semibold truncate">{mAny.awayTeam.name}</span>
-                </div>
-              </Link>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
+                </span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <TeamLogo teamName={mAny.awayTeam.name} logoUrl={mAny.awayTeam.logo} size="xs" />
+                  <span className="truncate text-[11.5px] font-semibold text-[#0b1e46]">
+                    {mAny.awayTeam.name}
+                  </span>
+                </span>
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+            </Link>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
