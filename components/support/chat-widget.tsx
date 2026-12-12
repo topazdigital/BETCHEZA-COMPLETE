@@ -75,6 +75,24 @@ export function SupportChatWidget() {
     if (s) setSession(s)
   }, [])
 
+  // Close this panel when the AI chat opens (only one at a time).
+  useEffect(() => {
+    const onOther = (event: Event) => {
+      if ((event as CustomEvent).detail !== "support") setOpen(false)
+    }
+    window.addEventListener("bcz:chat-open", onOther)
+    return () => window.removeEventListener("bcz:chat-open", onOther)
+  }, [])
+
+  const toggleOpen = () => {
+    const next = !open
+    setOpen(next)
+    if (!next) return
+    setUnread(0)
+    if (!session) startSession()
+    window.dispatchEvent(new CustomEvent("bcz:chat-open", { detail: "support" }))
+  }
+
   // Scroll to bottom whenever messages change
   useEffect(() => {
     if (bodyRef.current) {
@@ -85,6 +103,13 @@ export function SupportChatWidget() {
   // Track unread when closed
   useEffect(() => {
     if (open) setUnread(0)
+  }, [open])
+
+  // While this panel is open, hide the AI button so they do not stack on
+  // top of the chat.
+  useEffect(() => {
+    document.body.classList.toggle('bcz-support-open', open)
+    return () => document.body.classList.remove('bcz-support-open')
   }, [open])
 
   // Poll for new messages
@@ -179,19 +204,16 @@ export function SupportChatWidget() {
   // Mobile: side-by-side with the AI button at the same bottom level (bottom-20).
   //   AI button is at right-4; Support sits at right-[7.5rem] so they clear each other.
   // Desktop (md): stacked — Support above AI, original md:bottom-24 position.
-  const btnBottom = "bottom-20 right-[7.5rem] md:right-4 md:bottom-24"
-  const panelBottom = "bottom-20 md:bottom-24"
+  const btnBottom = "bottom-[8.5rem] right-3 md:bottom-24 md:right-6"
+  const panelBottom = "bottom-[4.75rem] md:bottom-24"
 
   return (
     <>
       {/* Floating button — pill shape with label */}
       <button
-        onClick={() => {
-          setOpen(o => !o)
-          if (!open && !session) startSession()
-        }}
+        onClick={toggleOpen}
         className={cn(
-          "chat-fab fixed z-50 flex items-center gap-2 h-10 pl-3 pr-4 rounded-full shadow-lg transition-all",
+          "chat-fab fixed z-[60] flex h-11 w-11 items-center justify-center gap-2 rounded-full shadow-lg transition-all md:h-10 md:w-auto md:pl-3 md:pr-4",
           "bg-emerald-600 hover:bg-emerald-700 text-white",
           btnBottom,
           open && "opacity-0 pointer-events-none",
@@ -199,13 +221,13 @@ export function SupportChatWidget() {
         aria-label="Open support chat"
       >
         {/* Emerald sonar rings — distinguishes live support from the AI chat */}
-        <span className="sonar-ring absolute inset-0 rounded-full bg-emerald-400/45 pointer-events-none" />
-        <span className="sonar-ring-delay absolute inset-0 rounded-full bg-emerald-300/30 pointer-events-none" />
+        <span className="sonar-ring absolute inset-0 hidden rounded-full bg-emerald-400/45 pointer-events-none md:block" />
+        <span className="sonar-ring-delay absolute inset-0 hidden rounded-full bg-emerald-300/30 pointer-events-none md:block" />
 
-        <MessageCircle className="h-4 w-4 shrink-0" />
-        <span className="text-xs font-semibold whitespace-nowrap">Support</span>
+        <MessageCircle className="h-5 w-5 shrink-0" />
+        <span className="hidden whitespace-nowrap text-xs font-semibold md:inline">Support</span>
         {unread > 0 && (
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold md:static">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -215,10 +237,11 @@ export function SupportChatWidget() {
       {open && (
         <div
           className={cn(
-            "fixed right-4 z-50 flex flex-col rounded-2xl shadow-2xl border border-border overflow-hidden",
-            "w-[min(340px,calc(100vw-2rem))] h-[480px] bg-background",
+            "light-scope fixed right-2 left-2 z-[60] flex flex-col overflow-hidden rounded-2xl border border-slate-200 shadow-2xl md:left-auto md:right-6 md:w-[min(340px,calc(100vw-2rem))]",
+            "h-[min(70vh,480px)]",
             panelBottom,
           )}
+          style={{ backgroundColor: "#ffffff", color: "#0b1e46" }}
         >
           {/* Header */}
           <div className="flex items-center gap-2 px-4 py-3 bg-emerald-600 text-white shrink-0">

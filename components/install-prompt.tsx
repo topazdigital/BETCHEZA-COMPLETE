@@ -1,222 +1,231 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Download, Share, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Bell, Check, Download, Share, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ensurePushSubscribed, getPushPermission, isPushSupported } from "@/lib/push-client"
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>
 }
 
-const DISMISS_KEY   = "bcz_install_dismiss_perm_v1"
+const SNOOZE_KEY = "bcz_app_card_snoozed_v1"
 const INSTALLED_KEY = "bcz_app_installed_v1"
+const SHOW_AFTER_MS = 9000
+const SNOOZE_DAYS = 7
 
-function isPermanentlyDismissed() {
-  try { return !!localStorage.getItem(DISMISS_KEY); } catch { return false; }
-}
-function markDismissed() {
-  try { localStorage.setItem(DISMISS_KEY, "1"); } catch {}
-}
-function markInstalled() {
-  try { localStorage.setItem(INSTALLED_KEY, "1"); } catch {}
-}
-function wasInstalled() {
-  try { return !!localStorage.getItem(INSTALLED_KEY); } catch { return false; }
-}
-
-function isMobileDevice() {
-  if (typeof window === "undefined") return false;
-  const ua = navigator.userAgent.toLowerCase();
-  return /android|iphone|ipad|ipod/.test(ua) && window.innerWidth <= 820;
+function isInstalled() {
+  if (typeof window === "undefined") return false
+  try {
+    if (localStorage.getItem(INSTALLED_KEY)) return true
+  } catch { /* ignore */ }
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    // @ts-expect-error - iOS only
+    window.navigator.standalone === true
+  )
 }
 
+function isSnoozed() {
+  try {
+    const raw = localStorage.getItem(SNOOZE_KEY)
+    if (!raw) return false
+    const at = Number(raw)
+    return Number.isFinite(at) && Date.now() - at < SNOOZE_DAYS * 86400_000
+  } catch {
+    return false
+  }
+}
+
+/**
+ * One small card for the two things that make the site feel like an app:
+ * install it, and turn on alerts. They used to be two floating banners that
+ * covered each other and the page. Now it is one card, shown once, and it can
+ * be closed for a week.
+ */
 export function InstallPrompt() {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
-  const [show, setShow]         = useState(false)
-  const [installed, setInstalled] = useState(false)
-  const [isIOS, setIsIOS]       = useState(false)
-  const [showMini, setShowMini] = useState(false)
+  const [installed, setInstalled] = useState(true)
+  const [isIOS, setIsIOS] = useState(false)
+  const [show, setShow] = useState(false)
+  const [pushState, setPushState] = useState<"unsupported" | "default" | "granted" | "denied">("unsupported")
+  const [installReady, setInstallReady] = useState(false)
+  const [alertsDone, setAlertsDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const deferredRef = useRef<BeforeInstallPromptEvent | null>(null)
 
+  // Detect install mode + push support once.
   useEffect(() => {
-    if (typeof window === "undefined") return
-
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      // @ts-expect-error - iOS only
-      window.navigator.standalone === true
-
-    if (standalone || wasInstalled()) {
-      setInstalled(true)
-      return
-    }
-
+    const done = isInstalled()
+    setInstalled(done)
+    setPushState(isPushSupported() ? (getPushPermission() as typeof pushState) : "unsupported")
     const ua = navigator.userAgent.toLowerCase()
-    const mobile = isMobileDevice()
-    const ios    = /iphone|ipad|ipod/.test(ua) && !/crios|fxios|edgios/.test(ua) && mobile
-    const dismissed = isPermanentlyDismissed()
+    setIsIOS(/iphone|ipad|ipod/.test(ua) && !/crios|fxios|edgios/.test(ua))
 
-    if (ios) {
-      setIsIOS(true)
-      if (!dismissed) {
-        const t = setTimeout(() => setShow(true), 5000)
-        return () => clearTimeout(t)
-      }
-      return
+    const onPrompt = (event: Event) => {
+      event.preventDefault()
+      deferredRef.current = event as BeforeInstallPromptEvent
+      setInstallReady(true)
     }
-
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      const evt = e as BeforeInstallPromptEvent
-      setDeferred(evt)
-      deferredRef.current = evt
-      if (!dismissed) {
-        setShow(true)
-      } else {
-        setShowMini(true)
-      }
-    }
-
     const onInstalled = () => {
-      markInstalled()
+      try { localStorage.setItem(INSTALLED_KEY, "1") } catch { /* ignore */ }
       setInstalled(true)
+      setInstallReady(false)
       setShow(false)
-      setShowMini(false)
-      setDeferred(null)
-      deferredRef.current = null
     }
-
     window.addEventListener("beforeinstallprompt", onPrompt)
     window.addEventListener("appinstalled", onInstalled)
 
+    if (isSnoozed()) {
+      return () => {
+        window.removeEventListener("beforeinstallprompt", onPrompt)
+        window.removeEventListener("appinstalled", onInstalled)
+      }
+    }
+
+    const timer = window.setTimeout(() => setShow(true), SHOW_AFTER_MS)
     return () => {
+      window.clearTimeout(timer)
       window.removeEventListener("beforeinstallprompt", onPrompt)
       window.removeEventListener("appinstalled", onInstalled)
     }
   }, [])
 
-  const dismiss = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    markDismissed()
+  const snooze = () => {
+    try { localStorage.setItem(SNOOZE_KEY, String(Date.now())) } catch { /* ignore */ }
     setShow(false)
-    if (deferredRef.current) setShowMini(true)
   }
 
   const install = async () => {
-    const evt = deferredRef.current
-    if (!evt) return
+    const event = deferredRef.current
+    if (!event) {
+      // The browser did not offer its own install prompt (common on desktop
+      // Safari or when the app is already in the menu). Tell the user the
+      // manual path instead of doing nothing.
+      setError('Open your browser menu and choose "Install app" or "Add to Home Screen".')
+      return
+    }
+    setBusy(true)
+    setError(null)
     try {
-      await evt.prompt()
-      const { outcome } = await evt.userChoice
+      await event.prompt()
+      const { outcome } = await event.userChoice
       if (outcome === "accepted") {
-        markInstalled()
+        try { localStorage.setItem(INSTALLED_KEY, "1") } catch { /* ignore */ }
         setInstalled(true)
-        setShowMini(false)
+        setInstallReady(false)
+        setShow(false)
       }
+    } catch {
+      setError("Install did not start. Try again from your browser menu.")
     } finally {
-      setDeferred(null)
+      setBusy(false)
       deferredRef.current = null
-      setShow(false)
-      setShowMini(false)
     }
   }
 
-  if (installed) return null
+  const enableAlerts = async () => {
+    setBusy(true)
+    setError(null)
+    const res = await ensurePushSubscribed({ topics: ["general", "tips", "matches"] })
+    setBusy(false)
+    if (res.ok) {
+      setPushState("granted")
+      setAlertsDone(true)
+      window.setTimeout(() => {
+        if (installed || !installReady) setShow(false)
+      }, 2000)
+    } else {
+      setPushState(getPushPermission() as typeof pushState)
+      setError(res.error || "Could not turn on alerts.")
+    }
+  }
+
+  const canInstall = !installed
+  const canAskAlerts = pushState === "default"
+  if (!show || (!canInstall && !canAskAlerts && !alertsDone)) return null
 
   return (
-    <>
-      {showMini && !show && (
-        <button
-          onClick={install}
-          className={cn(
-            "fixed z-50 flex items-center gap-1.5 rounded-full border border-emerald-500/40",
-            "bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-600 shadow-lg",
-            "backdrop-blur-sm hover:bg-emerald-500/20 transition-colors",
-            "bottom-20 left-4 md:bottom-6 md:left-6"
-          )}
-          title="Install Betcheza App"
-        >
-          <Download className="h-3.5 w-3.5" />
-          Install App
-        </button>
-      )}
-
-      {show && (
-        <div
-          className={cn(
-            "fixed left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm",
-            "bottom-20 md:bottom-6"
-          )}
-        >
-          <div
-            onClick={!isIOS ? install : undefined}
-            className={cn(
-              "rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-background to-background p-3 shadow-2xl backdrop-blur-xl sm:p-4",
-              !isIOS && "cursor-pointer active:scale-[0.98] transition-transform"
-            )}
-          >
-            <div className="flex gap-2.5 sm:gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg sm:h-10 sm:w-10">
-                <img src="/favicon.png" alt="Betcheza" className="h-6 w-6 object-contain sm:h-8 sm:w-8" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-xs font-bold text-foreground sm:text-sm">Get the Betcheza App</h4>
-                    <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
-                      {isIOS
-                        ? "Add to your home screen for live tips, instant alerts and offline access."
-                        : "Live tips, instant alerts and offline access — free."}
-                    </p>
-                  </div>
-                  <button
-                    onClick={dismiss}
-                    aria-label="Dismiss install prompt"
-                    className="-mt-1 -mr-1 p-1 rounded-md hover:bg-muted/50 transition-colors"
-                  >
-                    <X className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                </div>
-
-                {isIOS ? (
-                  <div className="mt-3 space-y-2">
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      To install on iPhone/iPad, use <strong>Safari</strong> then:
-                    </p>
-                    <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                      <span className="font-semibold text-foreground">1.</span>
-                      Tap <Share className="inline h-3.5 w-3.5 text-sky-400 mx-0.5" />
-                      in the toolbar
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">2.</span> Tap <strong>Add to Home Screen</strong>
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">3.</span> Tap <strong>Add</strong> — done!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="mt-2 flex gap-2 sm:mt-3">
-                    <Button
-                      size="sm"
-                      className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 h-8 px-3 text-xs"
-                      onClick={(e) => { e.stopPropagation(); install(); }}
-                    >
-                      <Download className="h-3.5 w-3.5 mr-1.5" />
-                      Install App — it&apos;s free
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-8 px-3 text-xs" onClick={dismiss}>
-                      Later
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
+    <div
+      className="fixed inset-x-3 bottom-[11.5rem] z-40 mx-auto max-w-sm animate-in slide-in-from-bottom-3 duration-300 md:inset-x-auto md:bottom-6 md:left-6 md:mx-0"
+      role="dialog"
+      aria-label="Get the Betcheza app"
+    >
+      <div
+        className="overflow-hidden rounded-2xl border border-[#c7d9f8] shadow-[0_12px_34px_rgba(11,30,70,0.22)]"
+        style={{ backgroundColor: "#ffffff", color: "#0b1e46" }}
+      >
+        <div className="flex items-start gap-2.5 p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#c7d9f8] bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/favicon.png" alt="Betcheza app icon" className="h-7 w-7 object-contain" />
           </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-extrabold leading-tight">Get the Betcheza app</p>
+            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
+              {installed
+                ? "Turn on alerts to get tips and goals on your phone."
+                : "Add it to your home screen. No Play Store needed."}
+            </p>
+          </div>
+          <button
+            onClick={snooze}
+            aria-label="Close for now"
+            className="-mr-1 -mt-1 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-      )}
-    </>
+
+        {isIOS && !installed && (
+          <div className="mx-3 mb-2 rounded-lg bg-[#f6f9ff] px-2.5 py-2 text-[10.5px] leading-snug text-slate-600">
+            On iPhone: tap <Share className="inline h-3 w-3" /> Share, then{" "}
+            <strong className="font-semibold text-[#0b1e46]">Add to Home Screen</strong>.
+          </div>
+        )}
+
+        {error && <p className="mx-3 mb-2 text-[10.5px] font-semibold text-rose-600">{error}</p>}
+
+        <div className="flex gap-1.5 border-t border-slate-100 px-3 py-2">
+          {canInstall && !isIOS && (
+            <button
+              onClick={install}
+              disabled={busy}
+              className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#1d4ed8] text-[11.5px] font-bold text-white transition-colors hover:bg-[#1e40af] disabled:opacity-60"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Install app
+            </button>
+          )}
+          {canAskAlerts && (
+            <button
+              onClick={enableAlerts}
+              disabled={busy}
+              className={cn(
+                "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-bold transition-colors disabled:opacity-60",
+                canInstall
+                  ? "border-[#c7d9f8] bg-white text-[#1d4ed8] hover:bg-[#eff5ff]"
+                  : "border-[#1d4ed8] bg-[#1d4ed8] text-white hover:bg-[#1e40af]",
+              )}
+            >
+              <Bell className="h-3.5 w-3.5" />
+              {busy ? "Turning on…" : "Turn on alerts"}
+            </button>
+          )}
+          {(alertsDone || pushState === "granted") && (
+            <span className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-50 text-[11.5px] font-bold text-emerald-700">
+              <Check className="h-3.5 w-3.5" />
+              Alerts are on
+            </span>
+          )}
+          {!canInstall && !canAskAlerts && !alertsDone && pushState === "denied" && (
+            <span className="flex h-8 flex-1 items-center justify-center rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-500">
+              Alerts are blocked in your browser settings
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }

@@ -46,10 +46,6 @@ const SocialOnboardingModal = dynamicImport(
   () => import("@/components/auth/social-onboarding-modal").then(m => ({ default: m.SocialOnboardingModal })),
   { ssr: false }
 )
-const PushPromptBanner = dynamicImport(
-  () => import("@/components/notifications/push-prompt-banner").then(m => ({ default: m.PushPromptBanner })),
-  { ssr: false }
-)
 const WelcomeModal = dynamicImport(
   () => import("@/components/auth/welcome-modal").then(m => ({ default: m.WelcomeModal })),
   { ssr: false }
@@ -364,7 +360,6 @@ function MainLayout({ children }: { children: React.ReactNode }) {
       <LiveScoreboardWidget />
       <WelcomeModal />
       <SocialOnboardingModal />
-      <PushPromptBanner />
       <SupportChatWidget />
     </div>
   )

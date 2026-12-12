@@ -329,6 +329,12 @@
   }
 }
 
+/* Only show one chat button at a time while a chat panel is open. */
+body.bcz-support-open .chat-fab[aria-label="Open AI chat"],
+body.bcz-ai-open .chat-fab[aria-label="Open support chat"] {
+  display: none;
+}
+
 /* Text caret used by the AI chat typing state */
 @keyframes caret-blink {
   0%, 70%, 100% { opacity: 1; }

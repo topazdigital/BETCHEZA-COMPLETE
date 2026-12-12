@@ -250,9 +250,30 @@ export function AIChatButton() {
   }
 
   const toggle = () => {
-    setOpen((v) => !v)
-    if (!open) setUnread(false)
+    const next = !open
+    setOpen(next)
+    if (next) {
+      setUnread(false)
+      // Only one chat panel at a time: tell the support widget to close.
+      window.dispatchEvent(new CustomEvent("bcz:chat-open", { detail: "ai" }))
+    }
   }
+
+  // While this panel is open, hide the support button so it does not sit on
+  // top of the chat.
+  useEffect(() => {
+    document.body.classList.toggle("bcz-ai-open", open)
+    return () => document.body.classList.remove("bcz-ai-open")
+  }, [open])
+
+  // Close this panel when the support chat opens.
+  useEffect(() => {
+    const onOther = (event: Event) => {
+      if ((event as CustomEvent).detail !== "ai") setOpen(false)
+    }
+    window.addEventListener("bcz:chat-open", onOther)
+    return () => window.removeEventListener("bcz:chat-open", onOther)
+  }, [])
 
   return (
     <>
@@ -261,9 +282,9 @@ export function AIChatButton() {
         onClick={toggle}
         aria-label={open ? "Close AI chat" : "Open AI chat"}
         className={cn(
-          "chat-fab fixed z-40 right-4 md:right-6 transition-all duration-300",
-          "bottom-20 md:bottom-6",
-          "h-12 pl-3 pr-4 rounded-full shadow-2xl",
+          "chat-fab fixed z-[60] right-3 md:right-6 transition-all duration-300",
+          "bottom-[4.75rem] md:bottom-6",
+          "h-11 w-11 justify-center md:h-12 md:w-auto md:justify-start md:pl-3 md:pr-4 rounded-full shadow-2xl",
           "bg-gradient-to-br from-violet-500 via-fuchsia-500 to-rose-500",
           "hover:scale-105 active:scale-95",
           "flex items-center gap-2 group",
@@ -273,25 +294,25 @@ export function AIChatButton() {
         {/* Violet sonar rings — only when closed */}
         {!open && (
           <>
-            <span className="sonar-ring absolute inset-0 rounded-full bg-violet-500/40 pointer-events-none" />
-            <span className="sonar-ring-delay absolute inset-0 rounded-full bg-fuchsia-500/30 pointer-events-none" />
+            <span className="sonar-ring absolute inset-0 hidden rounded-full bg-violet-500/40 pointer-events-none md:block" />
+            <span className="sonar-ring-delay absolute inset-0 hidden rounded-full bg-fuchsia-500/30 pointer-events-none md:block" />
           </>
         )}
 
         {open ? (
           <>
             <X className="h-5 w-5 text-white shrink-0" />
-            <span className="text-sm font-semibold text-white whitespace-nowrap">Close</span>
+            <span className="hidden whitespace-nowrap text-sm font-semibold text-white md:inline">Close</span>
           </>
         ) : (
           <>
             <div className="relative shrink-0">
               <Brain className="h-5 w-5 text-white" />
-              <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[8px] font-black text-black ring-1 ring-white/60 animate-pulse">
+              <span className="absolute -right-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[8px] font-black text-black ring-1 ring-white/60 md:flex">
                 AI
               </span>
             </div>
-            <span className="text-sm font-semibold text-white whitespace-nowrap">Ask AI</span>
+            <span className="hidden whitespace-nowrap text-sm font-semibold text-white md:inline">Ask AI</span>
             {unread && (
               <span className="flex h-2.5 w-2.5 shrink-0">
                 <span className="absolute inline-flex h-2.5 w-2.5 rounded-full bg-rose-400 opacity-75 animate-ping" />
@@ -306,12 +327,13 @@ export function AIChatButton() {
       {open && (
         <div
           className={cn(
-            "fixed z-40 right-3 md:right-6 bottom-[13rem] md:bottom-24",
-            "w-[calc(100vw-1.5rem)] max-w-sm md:max-w-md",
-            "h-[70vh] max-h-[600px]",
-            "rounded-2xl border border-violet-500/30 bg-background/95 backdrop-blur-xl shadow-2xl",
+            "light-scope fixed z-[60] bottom-[4.75rem] left-2 right-2 md:bottom-24 md:left-auto md:right-6 md:w-[26rem]",
+            "w-auto max-w-md",
+            "h-[min(70vh,520px)]",
+            "rounded-2xl border border-violet-500/30 bg-white backdrop-blur-xl shadow-2xl",
             "flex flex-col overflow-hidden"
           )}
+          style={{ backgroundColor: "#ffffff", color: "#0b1e46" }}
         >
           {/* Header */}
           <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-gradient-to-r from-violet-500/10 to-fuchsia-500/10">
