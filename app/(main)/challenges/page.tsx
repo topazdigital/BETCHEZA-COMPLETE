@@ -6,7 +6,9 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/auth-context';
+import { useAuthModal } from '@/contexts/auth-modal-context';
 import { useUserSettings } from '@/contexts/user-settings-context';
 import { formatTime, formatDate, isToday, isTomorrow, getBrowserTimezone } from '@/lib/utils/timezone';
 import { pickOptionsForSport, resolvePickOdds, maxPoints, parsePicks, pickOutcome } from '@/lib/challenge-picks';
@@ -440,7 +442,7 @@ function MatchSearch({ onSelect }: { onSelect: (m: MatchOption) => void }) {
   const [open, setOpen] = useState(true);
   const [results, setResults] = useState<MatchOption[]>([]);
   const [loading, setLoading] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wrap = useRef<HTMLDivElement>(null);
 
   const search = useCallback(async (query: string) => {
@@ -1123,108 +1125,189 @@ function ChallengeCard({ challenge, currentUserId, onAccept, onCancel, liveData 
   );
 }
 
-// ─── Leaderboard ──────────────────────────────────────────────────────────────
+// ─── Display helpers ─────────────────────────────────────────────────────────
 
-function ChallengeLeaderboard({ challenges }: { challenges: Challenge[] }) {
-  type Stats = { name: string; avatar: string | null; won: number; total: number; ptsFor: number; ptsAgainst: number };
-  const stats: Record<number, Stats> = {};
+function potFor(c: Challenge): number {
+  return c.stakeKes * 2;
+}
 
+function payoutFor(c: Challenge): number {
+  return Math.round(c.stakeKes * 2 * 0.9);
+}
+
+type LeaderRow = {
+  id: number; name: string; avatar: string | null;
+  won: number; played: number; draws: number; earnings: number;
+};
+
+function buildLeaderboard(challenges: Challenge[]): LeaderRow[] {
+  const map = new Map<number, LeaderRow>();
+  const add = (id: number, p: Participant | null, won: boolean, draw: boolean, earnings: number) => {
+    const name = p?.displayName || p?.username || `Tipster #${id}`;
+    const row = map.get(id) || { id, name, avatar: p?.avatar ?? null, won: 0, played: 0, draws: 0, earnings: 0 };
+    row.played += 1;
+    if (won) { row.won += 1; row.earnings += earnings; }
+    if (draw) row.draws += 1;
+    map.set(id, row);
+  };
   for (const c of challenges) {
     if (c.status !== 'settled') continue;
-    const challPicks = c.challengerPicks.length ? c.challengerPicks : parsePicks(c.challengerPick);
-    const opPicks = c.challengedPicks.length ? c.challengedPicks : parsePicks(c.challengedPick);
-    const upsert = (id: number, p: typeof c.challenger, picks: PickSelection[], opponentPicks: PickSelection[]) => {
-      if (!p) return;
-      if (!stats[id]) stats[id] = { name: p.displayName, avatar: p.avatar, won: 0, total: 0, ptsFor: 0, ptsAgainst: 0 };
-      stats[id].total++;
-      if (c.winnerId === id && !c.drawRefunded) stats[id].won++;
-    };
-    upsert(c.challengerId, c.challenger, challPicks, opPicks);
-    if (c.challengedId && c.challenged) upsert(c.challengedId, c.challenged, opPicks, challPicks);
+    const payout = c.drawRefunded ? 0 : payoutFor(c);
+    add(c.challengerId, c.challenger, c.winnerId === c.challengerId && !c.drawRefunded, c.drawRefunded, payout);
+    if (c.challengedId) add(c.challengedId, c.challenged, c.winnerId === c.challengedId && !c.drawRefunded, c.drawRefunded, payout);
   }
+  return [...map.values()]
+    .filter(r => r.played > 0)
+    .sort((a, b) => (b.won / b.played) - (a.won / a.played) || b.won - a.won || b.earnings - a.earnings)
+    .slice(0, 10);
+}
 
-  const leaders = Object.entries(stats)
-    .filter(([, s]) => s.total >= 1)
-    .sort(([, a], [, b]) => {
-      const aPct = a.won / a.total;
-      const bPct = b.won / b.total;
-      return bPct - aPct || b.won - a.won;
-    })
-    .slice(0, 8);
+function winnerNameOf(c: Challenge): string {
+  if (c.winnerId === c.challengerId) return c.challenger?.displayName || 'Challenger';
+  if (c.winnerId === c.challengedId) return c.challenged?.displayName || 'Opponent';
+  return 'Tipster';
+}
 
+// ─── Top Challengers ─────────────────────────────────────────────────────────
+
+function TopChallengers({ rows }: { rows: LeaderRow[] }) {
   const MEDALS = ['🥇', '🥈', '🥉'];
+  return (
+    <section className="chz-card p-3 sm:p-4">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="chz-title">🏆 Leaderboard — Top 10</h3>
+        <span className="chz-chip">This season</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="py-6 text-center text-xs text-[#93a7ca]">No settled battles yet. The first winner takes the top spot.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-0 sm:min-w-[430px] border-collapse text-left">
+            <thead>
+              <tr className="text-[10px] uppercase tracking-wider text-[#7f95bd]">
+                <th className="py-2 pr-1 font-semibold">#</th>
+                <th className="py-2 px-2 font-semibold">Tipster</th>
+                <th className="py-2 px-2 text-center font-semibold">Won / Played</th>
+                <th className="hidden sm:table-cell py-2 px-2 text-center font-semibold">Win Rate</th>
+                <th className="py-2 pl-2 text-right font-semibold">Prize</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const pct = Math.round((r.won / r.played) * 100);
+                return (
+                  <tr key={r.id} className="border-t border-white/10">
+                    <td className="py-2.5 pr-1 text-center">
+                      {MEDALS[i] || <span className="text-xs font-bold text-[#93a7ca]">{i + 1}</span>}
+                    </td>
+                    <td className="py-2.5 px-2">
+                      <div className="flex items-center gap-2">
+                        <Avatar src={r.avatar} name={r.name} size={26} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 text-xs font-bold text-white truncate">
+                            <span className="truncate">{r.name}</span>
+                            <span className="text-sky-400 shrink-0" title="Verified tipster">✔</span>
+                          </div>
+                          <div className="text-[10px] text-[#93a7ca]">{r.won}W · {r.played - r.won - r.draws}L{r.draws ? ` · ${r.draws}D` : ''}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-2 text-center text-xs font-semibold tabular-nums text-[#dbe7ff]">{r.won} / {r.played}</td>
+                    <td className={`hidden sm:table-cell py-2.5 px-2 text-center text-xs font-bold tabular-nums ${pct >= 60 ? 'text-emerald-400' : pct >= 40 ? 'text-yellow-400' : 'text-rose-400'}`}>{pct}%</td>
+                    <td className="py-2.5 pl-2 text-right text-xs font-bold tabular-nums chz-gold">
+                      {r.earnings > 0 ? `KES ${r.earnings.toLocaleString()}` : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ─── Recent Results ──────────────────────────────────────────────────────────
+
+function RecentResults({ challenges, onViewAll }: { challenges: Challenge[]; onViewAll: () => void }) {
+  const rows = challenges
+    .filter(c => c.status === 'settled' && c.winnerId && !c.drawRefunded)
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 6);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">🏆 Top Challengers</div>
-      {leaders.length === 0 ? (
-        <p className="text-xs text-muted-foreground text-center py-2">No settled challenges yet</p>
+    <section className="chz-card p-3 sm:p-4">
+      <h3 className="chz-title mb-2">📊 Recent Results</h3>
+      {rows.length === 0 ? (
+        <p className="py-4 text-center text-xs text-[#93a7ca]">Results appear as soon as a battle settles.</p>
       ) : (
-        <div className="space-y-2">
-          {leaders.map(([id, s], i) => {
-            const winPct = Math.round((s.won / s.total) * 100);
+        <div className="space-y-2.5">
+          {rows.map(c => {
+            const payout = payoutFor(c);
             return (
-              <div key={id} className="flex items-center gap-2">
-                <span className="w-4 text-center text-xs shrink-0">{MEDALS[i] || <span className="text-xs font-bold text-muted-foreground">{i + 1}</span>}</span>
-                <Avatar src={s.avatar} name={s.name} size={22} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-foreground truncate">{s.name}</div>
-                  <div className="text-[10px] text-muted-foreground">{s.won}W / {s.total - s.won}L</div>
+              <div key={c.id} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-white truncate">{c.matchHomeTeam} vs {c.matchAwayTeam}</div>
+                  <div className="text-[10px] text-[#93a7ca] truncate">🏆 {winnerNameOf(c)}</div>
                 </div>
-                <div className={`text-xs font-bold shrink-0 ${winPct >= 70 ? 'text-green-500' : winPct >= 50 ? 'text-yellow-500' : 'text-red-400'}`}>
-                  {winPct}%
-                </div>
+                <span className="shrink-0 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">Win</span>
+                <span className="shrink-0 text-xs font-extrabold tabular-nums chz-gold">
+                  {payout > 0 ? `+KES ${payout.toLocaleString()}` : 'Won'}
+                </span>
               </div>
             );
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-// ─── Recent Wins ──────────────────────────────────────────────────────────────
-
-function RecentWins({ challenges }: { challenges: Challenge[] }) {
-  const recent = challenges
-    .filter(c => c.status === 'settled' && c.winnerId && !c.drawRefunded)
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    .slice(0, 5);
-  if (!recent.length) return null;
-  return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">Recent Wins</div>
-      <div className="space-y-2">
-        {recent.map(c => {
-          const winner = c.winnerId === c.challengerId ? c.challenger : c.challenged;
-          const payout = Math.round(c.stakeKes * 2 * 0.9);
-          return (
-            <div key={c.id} className="flex items-center gap-2">
-              <span className="text-sm shrink-0">🏆</span>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-foreground truncate">{winner?.displayName || 'Tipster'}</div>
-                <div className="text-[10px] text-muted-foreground truncate">{c.matchHomeTeam} vs {c.matchAwayTeam}</div>
-              </div>
-              {payout > 0 && <div className="text-xs font-bold text-green-500 shrink-0">+{payout.toLocaleString()}</div>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      <button onClick={onViewAll} className="mt-3 w-full rounded-lg border border-[#ffc21e]/30 py-1.5 text-xs font-bold chz-gold hover:bg-[#ffc21e]/10 transition-colors">
+        View All Results →
+      </button>
+    </section>
   );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-const TABS = [
-  { label: '⚔️ Active', value: 'active' },
-  { label: '🔓 Open', value: 'pending' },
-  { label: '✅ Settled', value: 'settled' },
-  { label: '📜 History', value: 'history' },
+const MENU: Array<{ id: string; label: string; icon: string }> = [
+  { id: 'all', label: 'All Challenges', icon: '🏆' },
+  { id: 'active', label: 'Active Challenges', icon: '⚔️' },
+  { id: 'pending', label: 'Open Challenges', icon: '🔓' },
+  { id: 'settled', label: 'Completed', icon: '✅' },
+  { id: 'history', label: 'My Challenges', icon: '👤' },
 ];
+
+const CHZ_CSS = `
+#chz{background:radial-gradient(1200px 500px at 50% -10%, #12305f 0%, #071633 45%, #050f24 100%);color:#eaf0ff;border-radius:16px;padding:8px 0 14px;}
+#chz .chz-card{background:linear-gradient(180deg,#0c1f44 0%,#091731 100%);border:1px solid rgba(255,255,255,.09);border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,.22);}
+#chz .chz-title{font-size:13px;font-weight:800;color:#eaf0ff;display:flex;align-items:center;gap:6px;letter-spacing:.01em;}
+#chz .chz-sub{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a9bce0;}
+#chz .chz-gold{color:#ffc21e;}
+#chz .chz-chip{font-size:10px;font-weight:700;color:#cfe0ff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 9px;}
+#chz .chz-btn-gold{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(180deg,#ffd451 0%,#ffb100 100%);color:#0b1730;font-weight:800;border-radius:10px;box-shadow:0 8px 20px rgba(255,178,0,.28);transition:transform .15s ease, filter .15s ease;}
+#chz .chz-btn-gold:hover{filter:brightness(1.05);transform:translateY(-1px);}
+#chz .chz-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#eaf0ff;font-weight:700;border-radius:10px;}
+#chz .chz-btn-ghost:hover{background:rgba(255,255,255,.1);}
+#chz .chz-hero{position:relative;overflow:hidden;border-radius:16px;border:1px solid rgba(255,255,255,.08);}
+#chz .chz-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center right;}
+#chz .chz-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,15,36,.96) 0%,rgba(4,15,36,.72) 45%,rgba(4,15,36,.15) 100%);}
+#chz .chz-menu{display:flex;align-items:center;gap:6px;width:100%;padding:6px 8px;border-radius:8px;font-size:11px;line-height:1.25;font-weight:600;color:#b8c8e8;transition:background .15s,color .15s;}
+#chz .chz-menu:hover{background:rgba(255,255,255,.06);color:#fff;}
+#chz .chz-menu.on{background:linear-gradient(90deg,#1656e0 0%,#2f7bff 100%);color:#fff;box-shadow:0 6px 16px rgba(30,90,220,.35);}
+#chz .chz-menu-badge{margin-left:auto;font-size:10px;font-weight:800;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:1px 7px;}
+#chz .bg-card,#chz .bg-card\\/80{background-color:#0c1e42!important;}
+#chz .bg-muted,#chz .bg-muted\\/80,#chz .bg-muted\\/60,#chz .bg-muted\\/50,#chz .bg-muted\\/40,#chz .bg-muted\\/20{background-color:rgba(255,255,255,.06)!important;}
+#chz .text-foreground{color:#eaf0ff!important;}
+#chz .text-muted-foreground{color:#93a7ca!important;}
+#chz .border-border,#chz .border-border\\/40,#chz .border-border\\/50,#chz .border-border\\/60{border-color:rgba(255,255,255,.10)!important;}
+#chz .border-dashed{border-color:rgba(255,255,255,.2)!important;}
+@media(min-width:640px){#chz{padding:12px 0 20px;}}
+#chz .chz-menu-badge{margin-left:auto;min-width:18px;text-align:center;font-size:9px;font-weight:800;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:1px 5px;}
+`;
 
 export default function ChallengesPage() {
   const { user } = useAuth();
+  const { open: openAuthModal } = useAuthModal();
   const { settings: tzSettings } = useUserSettings();
   const searchParams = useSearchParams();
   const opponentParam = searchParams.get('opponent');
@@ -1258,29 +1341,26 @@ export default function ChallengesPage() {
     const target = all.find(c => c.id === joinChallengeId);
     if (!target) return;
     setJoinHandled(true);
+    if (!user) { openAuthModal('login'); return; }
     setTab('pending');
-    // Small delay so the tab switches and card renders before the modal opens
     setTimeout(() => setAcceptTarget(target), 150);
-  }, [joinChallengeId, joinHandled, isLoading, all]);
+  }, [joinChallengeId, joinHandled, isLoading, all, user, openAuthModal]);
 
   // Live data for active challenges via SSE (real-time, no polling)
   const liveIds = useMemo(
     () => all.filter(c => c.status === 'active').map(c => c.matchId).filter(Boolean),
     [all]
   );
-  // When SSE detects all matches finished & settlement triggered, re-fetch challenges
   const handleAllFinished = useCallback(() => {
-    // Small delay to let the server-side settlement complete before re-fetching
     setTimeout(() => { mutate(); }, 2500);
   }, [mutate]);
 
   const liveMap = useLiveStream(liveIds, handleAllFinished);
 
   const activeChallenges = all.filter(c => c.status === 'active');
+  const pendingChallenges = all.filter(c => c.status === 'pending');
 
-  // Split active challenges into truly live (match in progress) vs upcoming (match not started yet).
-  // Kickoff time is used as the definitive authority when the API status is absent or stale
-  // (e.g. API still says "scheduled" after the match has already started).
+  // Split active challenges into truly live (match in progress) vs upcoming (not started yet).
   const trulyLive = activeChallenges.filter(c => {
     const ld = liveMap[c.matchId];
     const kickoffMs = c.matchKickoff ? (parseKickoff(c.matchKickoff)?.getTime() ?? 0) : 0;
@@ -1290,10 +1370,8 @@ export default function ChallengesPage() {
     if (ld) {
       if (isMatchLive(ld.status)) return true;
       if (isMatchFinished(ld.status)) return false;
-      // API returned a stale/unknown status (e.g. "scheduled" after kickoff) — trust kickoff time
       return withinMatchWindow;
     }
-    // No live data at all — use kickoff time
     return withinMatchWindow;
   });
 
@@ -1306,10 +1384,8 @@ export default function ChallengesPage() {
     if (ld) {
       if (isMatchLive(ld.status)) return false;
       if (isMatchFinished(ld.status)) return false;
-      // Stale/unknown status — treat as upcoming only if kickoff is still in the future
       return !kickedOff;
     }
-    // No live data — upcoming only if kickoff is in the future (or unknown)
     if (!c.matchKickoff) return true;
     return !kickedOff;
   });
@@ -1331,7 +1407,7 @@ export default function ChallengesPage() {
     let wins = 0, losses = 0, draws = 0, earned = 0;
     for (const c of myHistory) {
       if (c.drawRefunded) { draws++; }
-      else if (c.winnerId === user?.id) { wins++; earned += Math.round(c.stakeKes * 2 * 0.9); }
+      else if (c.winnerId === user?.id) { wins++; earned += payoutFor(c); }
       else { losses++; }
     }
     return { wins, losses, draws, earned };
@@ -1340,10 +1416,11 @@ export default function ChallengesPage() {
   const counts = {
     live: trulyLive.length,
     upcoming: upcomingActive.length,
-    active: activeChallenges.length - awaitingSettlement.length, // visible active (live + upcoming)
-    pending: all.filter(c => c.status === 'pending').length,
+    active: activeChallenges.length - awaitingSettlement.length,
+    pending: pendingChallenges.length,
     settled: all.filter(c => c.status === 'settled').length,
     history: myHistory.length,
+    all: all.filter(c => c.status !== 'cancelled').length,
   };
 
   // Auto-switch to pending tab only if there are truly NO active challenges at all
@@ -1352,9 +1429,9 @@ export default function ChallengesPage() {
   }, [isLoading, activeChallenges.length, counts.pending, tab]);
 
   const filtered = all.filter(c => {
-    if (tab === 'history') return false; // history has its own computed list
-    if (c.status !== tab) return false;
-    // In the Active tab, hide challenges whose match has already finished (awaiting settlement)
+    if (tab === 'history') return false;
+    if (tab !== 'all' && c.status !== tab) return false;
+    if (tab === 'all' && c.status === 'cancelled') return false;
     if (tab === 'active') {
       const ld = liveMap[c.matchId];
       if (ld && isMatchFinished(ld.status)) return false;
@@ -1363,15 +1440,42 @@ export default function ChallengesPage() {
     return true;
   });
 
-  // Sort active: truly live first, then upcoming by kickoff
-  const sortedFiltered = tab === 'active'
-    ? [...filtered].sort((a, b) => {
-        const aLive = trulyLive.some(x => x.id === a.id) ? 0 : 1;
-        const bLive = trulyLive.some(x => x.id === b.id) ? 0 : 1;
-        if (aLive !== bLive) return aLive - bLive;
-        return (parseKickoff(a.matchKickoff)?.getTime() ?? 0) - (parseKickoff(b.matchKickoff)?.getTime() ?? 0);
-      })
-    : filtered;
+  const rankOf = (c: Challenge) => {
+    if (c.status === 'active') return trulyLive.some(x => x.id === c.id) ? 0 : 1;
+    if (c.status === 'pending') return 2;
+    return 3;
+  };
+
+  const sortedFiltered = [...filtered].sort((a, b) => {
+    if (a.status === 'settled' && b.status === 'settled') {
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    }
+    if (tab === 'active' || tab === 'all') {
+      const ra = rankOf(a), rb = rankOf(b);
+      if (ra !== rb) return ra - rb;
+    }
+    return (parseKickoff(a.matchKickoff)?.getTime() ?? 0) - (parseKickoff(b.matchKickoff)?.getTime() ?? 0);
+  });
+
+  const leaderboard = useMemo(() => buildLeaderboard(all), [all]);
+
+  const featured = useMemo(() => {
+    const pool = all.filter(c => (c.status === 'active' || c.status === 'pending') && c.stakeKes > 0);
+    pool.sort((a, b) => b.stakeKes - a.stakeKes);
+    return pool[0] || all.find(c => c.status === 'active') || all.find(c => c.status === 'pending') || null;
+  }, [all]);
+
+  const topPrize = useMemo(
+    () => all.reduce((max, c) => (c.status === 'active' || c.status === 'pending') ? Math.max(max, potFor(c)) : max, 0),
+    [all]
+  );
+
+  const openTiles = useMemo(() => {
+    const open = [...pendingChallenges].sort((a, b) =>
+      (parseKickoff(a.matchKickoff)?.getTime() ?? 0) - (parseKickoff(b.matchKickoff)?.getTime() ?? 0));
+    if (open.length) return open.slice(0, 3);
+    return [...activeChallenges].sort((a, b) => b.stakeKes - a.stakeKes).slice(0, 3);
+  }, [pendingChallenges, activeChallenges]);
 
   const handleCancel = async (id: number) => {
     if (!confirm('Cancel this challenge? Your stake will be refunded.')) return;
@@ -1382,309 +1486,379 @@ export default function ChallengesPage() {
     mutate();
   };
 
+  const handleJoin = (c: Challenge) => {
+    if (!user) { openAuthModal('login'); return; }
+    if (c.status === 'pending') { setAcceptTarget(c); return; }
+    document.getElementById('chz-battles')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleNewChallenge = () => {
+    if (!user) { openAuthModal('login'); return; }
+    setShowCreate(true);
+  };
+
+  const renderCards = (list: Challenge[]) => list.map(c => (
+    <ChallengeCard key={c.id} challenge={c} currentUserId={user?.id}
+      onAccept={setAcceptTarget} onCancel={handleCancel}
+      liveData={liveMap[c.matchId]} />
+  ));
+
+  const listTitle = tab === 'history' ? 'My Challenge History'
+    : tab === 'settled' ? 'Completed Battles'
+      : tab === 'pending' ? 'Open Challenges'
+        : tab === 'all' ? 'All Battles'
+          : 'Live & Upcoming Battles';
+
   return (
-    <div className="w-full">
-      <div className="px-3 sm:px-4 py-3 sm:py-4">
+    <div id="chz" className="-mt-3 sm:-mt-4">
+      <style>{CHZ_CSS}</style>
+      <div className="mx-auto max-w-[1440px] px-2 sm:px-4 py-3 sm:py-5">
 
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-foreground">⚔️ Tipster Challenges</h1>
-            <p className="text-muted-foreground text-xs mt-0.5 hidden sm:block">
-              Pick a match · Select predictions · Points = odds of correct picks · Highest score wins
-            </p>
-          </div>
-          {user && (
-            <button onClick={() => setShowCreate(true)}
-              className="shrink-0 px-3 sm:px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow transition-colors flex items-center gap-1.5">
-              + Challenge
-            </button>
-          )}
-        </div>
-
-        {/* 3-column layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-
-          {/* ── Left Sidebar ── */}
-          <div className="lg:col-span-3 space-y-3">
-            {/* Arena stats + Sport filter combined on mobile as a horizontal strip */}
-            <div className="rounded-lg border border-border bg-card p-3">
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">Arena</div>
-              <div className="grid grid-cols-2 sm:grid-cols-1 gap-x-4 gap-y-1">
-                {activeChallenges.length > 0 && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <span className={`w-1.5 h-1.5 rounded-full inline-block ${activeChallenges.length > 0 ? 'bg-green-500' : 'bg-muted-foreground'}`} />
-                      Active
-                    </span>
-                    <span className="font-bold text-sm text-foreground">{activeChallenges.length}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center">
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <span className={`w-1.5 h-1.5 rounded-full inline-block ${counts.live > 0 ? 'bg-red-500 animate-pulse' : 'bg-muted-foreground'}`} />
-                    Live Now
-                  </span>
-                  <span className="font-bold text-sm text-foreground">{counts.live}</span>
-                </div>
-                {counts.upcoming > 0 && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary/60 inline-block" />
-                      Upcoming
-                    </span>
-                    <span className="font-bold text-sm text-foreground">{counts.upcoming}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-xs text-muted-foreground">Open</span>
-                  <span className="font-bold text-sm text-foreground">{counts.pending}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-xs text-muted-foreground">Settled</span>
-                  <span className="font-bold text-sm text-foreground">{counts.settled}</span>
-                </div>
-              </div>
+        {/* ── Hero ── */}
+        <section className="chz-hero mb-3 sm:mb-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/challenges/hero.jpg" alt="" aria-hidden="true" className="chz-hero-img" />
+          <div className="chz-hero-shade" />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-8 py-4 sm:py-6 min-h-[150px] sm:min-h-[170px]">
+            <div className="min-w-0">
+              <div className="text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.22em] chz-gold">Betcheza Arena</div>
+              <h1 className="mt-1 text-[26px] leading-none sm:text-4xl xl:text-5xl font-black text-white">
+                Tipster <span className="chz-gold">Challenges</span>
+              </h1>
+              <p className="mt-1 text-xs sm:text-base font-semibold text-[#d7e6ff]">Pick. Win. Climb the Leaderboard!</p>
+              <p className="mt-1 hidden sm:block text-xs text-[#a9bce0] max-w-xl">
+                Pick your predictions. Score points for every correct pick. The highest score takes the prize pot.
+              </p>
             </div>
+            <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
+              <div className="hidden md:block text-right leading-tight">
+                <div className="text-lg xl:text-xl font-extrabold text-white">Show Your Betting Skills</div>
+                <div className="text-lg xl:text-xl font-extrabold chz-gold">and Win Big!</div>
+              </div>
+              <button onClick={handleNewChallenge} className="chz-btn-gold px-4 py-2 text-xs sm:text-sm">
+                + New Challenge
+              </button>
+            </div>
+          </div>
+        </section>
 
-            {/* Sport filter */}
-            <div className="rounded-lg border border-border bg-card p-3">
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">Sport</div>
-              <div className="flex flex-wrap sm:flex-col gap-1">
-                {[
-                  { label: 'All Sports', value: '' },
-                  { label: '⚽ Football', value: 'football' },
-                  { label: '🏀 Basketball', value: 'basketball' },
-                  { label: '🎾 Tennis', value: 'tennis' },
-                  { label: '🏏 Cricket', value: 'cricket' },
-                ].map(t => (
-                  <button key={t.value} onClick={() => setSportFilter(t.value)}
-                    className={`text-left px-2.5 py-1 rounded-md text-xs transition-colors ${sportFilter === t.value ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
-                    {t.label}
+        <div className="grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_300px] gap-2.5 sm:gap-3">
+
+          {/* ── Left: menu ── */}
+          <aside className="space-y-2.5 sm:space-y-3 order-1">
+            <div className="chz-card p-2.5 sm:p-3">
+              <div className="chz-title px-1 mb-2">🏆 Challenge Menu</div>
+              <nav className="grid grid-cols-2 gap-1 lg:grid-cols-1 lg:gap-0.5">
+                {MENU.map(m => (
+                  <button key={m.id} onClick={() => setTab(m.id)}
+                    className={`chz-menu ${tab === m.id ? 'on' : ''}`}>
+                    <span className="text-sm leading-none">{m.icon}</span>
+                    <span className="truncate">{m.label}</span>
+                    {m.id === 'active' && counts.active > 0 && <span className="chz-menu-badge">{counts.active}</span>}
+                    {m.id === 'pending' && counts.pending > 0 && <span className="chz-menu-badge">{counts.pending}</span>}
+                    {m.id === 'settled' && counts.settled > 0 && <span className="chz-menu-badge">{counts.settled}</span>}
+                    {m.id === 'history' && counts.history > 0 && <span className="chz-menu-badge">{counts.history}</span>}
                   </button>
                 ))}
-              </div>
+                <Link href="/faq" className="chz-menu">
+                  <span className="text-sm leading-none">ℹ️</span>
+                  <span className="truncate">Rules &amp; FAQ</span>
+                </Link>
+              </nav>
             </div>
 
-            {/* How scoring works */}
-            <div className="rounded-lg border border-border bg-card p-3 hidden lg:block">
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">How Points Work</div>
-              <ol className="space-y-1 text-xs text-muted-foreground">
-                <li className="flex gap-1.5"><span className="text-primary font-bold shrink-0">1.</span>Select 1–5 predictions per match (1X2, Goals, BTTS…)</li>
-                <li className="flex gap-1.5"><span className="text-primary font-bold shrink-0">2.</span>Each correct pick scores its real odds as points</li>
-                <li className="flex gap-1.5"><span className="text-primary font-bold shrink-0">3.</span>Highest total points wins the stake pot (90%)</li>
-                <li className="flex gap-1.5"><span className="text-primary font-bold shrink-0">4.</span>Perfect tie = full refund</li>
+            {/* Rewards promo */}
+            <div className="chz-card relative overflow-hidden p-4 text-center border-[#ffc21e]/30">
+              <div className="pointer-events-none absolute -top-6 -right-4 text-6xl opacity-20">🏆</div>
+              <div className="text-3xl mb-1">🏆</div>
+              <div className="text-base font-extrabold text-white leading-tight">Win Amazing</div>
+              <div className="text-base font-extrabold chz-gold leading-tight">Rewards!</div>
+              <p className="mt-1 text-[11px] text-[#a9bce0]">Every battle has a cash prize pot.</p>
+              <button onClick={handleNewChallenge} className="chz-btn-gold mt-3 w-full py-2 text-sm">Join Now →</button>
+            </div>
+
+            {/* How points work */}
+            <div className="chz-card p-4 hidden lg:block">
+              <div className="chz-title mb-2">🎯 How Points Work</div>
+              <ol className="space-y-1.5 text-[11px] text-[#a9bce0]">
+                <li className="flex gap-1.5"><span className="chz-gold font-bold">1.</span>Pick 1–5 predictions per match</li>
+                <li className="flex gap-1.5"><span className="chz-gold font-bold">2.</span>Each correct pick scores its real odds as points</li>
+                <li className="flex gap-1.5"><span className="chz-gold font-bold">3.</span>Highest total points wins the pot (90%)</li>
+                <li className="flex gap-1.5"><span className="chz-gold font-bold">4.</span>A perfect tie refunds both stakes</li>
               </ol>
             </div>
-          </div>
+          </aside>
 
-          {/* ── Centre: Tabs + Cards ── */}
-          <div className="lg:col-span-6">
-            {/* Tab bar */}
-            <div className="flex gap-0.5 p-0.5 bg-muted rounded-lg border border-border mb-3">
-              {TABS.map(t => (
-                <button key={t.value} onClick={() => setTab(t.value)}
-                  className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors relative ${tab === t.value ? 'bg-card text-foreground shadow' : 'text-muted-foreground hover:text-foreground'}`}>
-                  {t.label}
-                  {t.value === 'active' && counts.active > 0 && (
-                    <span className={`ml-0.5 px-1 py-0.5 text-white text-[10px] rounded-full ${counts.live > 0 ? 'bg-red-500' : 'bg-primary'}`}>{counts.active}</span>
-                  )}
-                  {t.value === 'pending' && counts.pending > 0 && (
-                    <span className="ml-0.5 px-1 py-0.5 bg-yellow-500 text-black text-[10px] rounded-full">{counts.pending}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+          {/* ── Centre ── */}
+          <div className="order-2 space-y-2.5 sm:space-y-3 min-w-0">
 
-            {isLoading && (
-              <div className="flex justify-center py-20">
-                <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
-
-            {/* ── History Tab ── */}
-            {!isLoading && tab === 'history' && (
-              <div>
-                {!user ? (
-                  <div className="text-center py-16">
-                    <div className="text-5xl mb-4">📜</div>
-                    <div className="text-lg font-semibold text-foreground mb-1">Sign in to see your history</div>
-                    <p className="text-sm text-muted-foreground mb-4">Your past challenge results will appear here.</p>
-                    <a href="/login" className="inline-block px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold">Sign In</a>
+            {/* Current challenge */}
+            <section className="chz-card p-3 sm:p-4">
+              <div className="text-[11px] font-bold text-[#a9bce0] mb-2">⚡ Current Challenge</div>
+              {featured ? (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[#12305f] border border-white/10 text-2xl">
+                      {featured.matchHomeLogo
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={featured.matchHomeLogo} alt="" className="h-9 w-9 object-contain" />
+                        : '🏆'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-base font-extrabold text-white truncate">
+                        {featured.matchHomeTeam} <span className="text-[#7f95bd] font-semibold">vs</span> {featured.matchAwayTeam}
+                      </div>
+                      <div className="text-[11px] text-[#a9bce0] truncate">
+                        {featured.matchLeague || 'Football'} · {featured.challengedId ? '2 tipsters' : '1 tipster waiting'} · {featured.watchers} watching
+                      </div>
+                      {featured.matchKickoff && (
+                        <div className="mt-1 text-[11px] text-[#dbe7ff]">
+                          ⏱ {featured.status === 'active' && trulyLive.some(x => x.id === featured.id) ? 'Live now' : `Starts ${formatKickoff(featured.matchKickoff, tzSettings.timezone)}`}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                ) : myHistory.length === 0 ? (
-                  <div className="text-center py-16">
-                    <div className="text-5xl mb-4">📜</div>
-                    <div className="text-lg font-semibold text-foreground mb-1">No challenge history yet</div>
-                    <p className="text-sm text-muted-foreground mb-4">Your settled challenges will appear here.</p>
-                    <button onClick={() => setShowCreate(true)}
-                      className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold transition-colors">
-                      + Create a Challenge
+                  <div className="sm:border-l sm:border-white/10 sm:pl-4 flex items-center sm:flex-col gap-3 sm:gap-1 shrink-0">
+                    <div className="text-center">
+                      <div className="text-[10px] uppercase tracking-wider text-[#93a7ca] font-bold">Top Prize</div>
+                      <div className="text-lg sm:text-xl font-black chz-gold tabular-nums">KES {(potFor(featured) || payoutFor(featured)).toLocaleString()}</div>
+                    </div>
+                    <button onClick={() => handleJoin(featured)} className="chz-btn-gold px-4 py-2 text-xs whitespace-nowrap">
+                      {featured.status === 'pending' ? 'Join Challenge →' : 'Watch Battle →'}
                     </button>
                   </div>
-                ) : (
-                  <div>
-                    {/* Stats row */}
-                    <div className="grid grid-cols-4 gap-3 mb-5">
-                      {[
-                        { label: 'Wins', value: myStats.wins, cls: 'text-green-400' },
-                        { label: 'Losses', value: myStats.losses, cls: 'text-red-400' },
-                        { label: 'Draws', value: myStats.draws, cls: 'text-yellow-400' },
-                        { label: 'Earned', value: `KES ${myStats.earned.toLocaleString()}`, cls: 'text-primary text-sm' },
-                      ].map(s => (
-                        <div key={s.label} className="rounded-xl border border-border bg-card p-3 text-center">
-                          <div className={`text-xl font-extrabold ${s.cls}`}>{s.value}</div>
-                          <div className="text-xs text-muted-foreground mt-0.5">{s.label}</div>
-                        </div>
-                      ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-[#a9bce0]">No battle is open right now. Start one and set the prize pot.</p>
+                  <button onClick={handleNewChallenge} className="chz-btn-gold px-4 py-2 text-xs shrink-0">Create Challenge</button>
+                </div>
+              )}
+            </section>
+
+            <TopChallengers rows={leaderboard} />
+
+            {/* Active challenges tiles */}
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="chz-sub">⭐ {pendingChallenges.length ? 'Open Challenges' : 'Active Challenges'}</h3>
+                <button onClick={() => setTab(pendingChallenges.length ? 'pending' : 'active')} className="text-[11px] font-bold chz-gold hover:underline">
+                  View All Challenges →
+                </button>
+              </div>
+              {openTiles.length === 0 ? (
+                <div className="chz-card p-5 text-center">
+                  <p className="text-xs text-[#a9bce0]">No challenges yet. Be the first to post one.</p>
+                  <button onClick={handleNewChallenge} className="chz-btn-gold mt-3 px-4 py-2 text-xs">+ New Challenge</button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                  {openTiles.map(c => (
+                    <div key={c.id} className="chz-card p-2.5 flex flex-col">
+                      <div className="text-sm font-extrabold text-white leading-tight truncate">
+                        {c.matchLeague ? `${c.matchLeague} Battle` : 'Tipster Battle'}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#a9bce0] truncate">{c.matchHomeTeam} vs {c.matchAwayTeam}</div>
+                      <div className="mt-2 text-[11px] text-[#dbe7ff]">💰 KES {(potFor(c) || c.stakeKes).toLocaleString()} pot</div>
+                      <div className="mt-1 text-[10px] text-[#93a7ca]">
+                        {c.status === 'pending'
+                          ? `⏱ ${c.matchKickoff ? `Kick-off ${countdown(c.matchKickoff)}` : 'Waiting for opponent'}`
+                          : `⚔️ ${c.challengedId ? 'Battle in progress' : 'Waiting for opponent'}`}
+                      </div>
+                      <button onClick={() => handleJoin(c)} className="chz-btn-gold mt-3 w-full py-1.5 text-xs">
+                        {c.status === 'pending' ? 'Join Now →' : 'Watch Live →'}
+                      </button>
                     </div>
-                    <div className="space-y-4">
-                      {myHistory.map(c => {
-                        const isMe = c.challengerId === user.id;
-                        const won = c.winnerId === user.id && !c.drawRefunded;
-                        const lost = c.winnerId !== null && c.winnerId !== user.id && !c.drawRefunded;
-                        const draw = c.drawRefunded;
-                        const opponent = isMe ? c.challenged : c.challenger;
-                        return (
-                          <div key={c.id} className={`rounded-xl border overflow-hidden ${
-                            won ? 'border-green-500/30 bg-green-500/5' :
-                            lost ? 'border-red-500/20 bg-red-500/5' :
-                            'border-border/50 bg-card/80'
-                          }`}>
-                            <div className="px-4 py-3 flex items-center justify-between gap-3">
-                              <div className="flex items-center gap-3 flex-1 min-w-0">
-                                <TeamLogo src={c.matchHomeLogo} name={c.matchHomeTeam} size={28} />
-                                <div className="flex-1 min-w-0">
-                                  <div className="text-sm font-semibold text-foreground truncate">{c.matchHomeTeam} vs {c.matchAwayTeam}</div>
-                                  <div className="text-xs text-muted-foreground truncate">{c.matchLeague} · {formatKickoff(c.matchKickoff, tzSettings.timezone)}</div>
-                                </div>
-                                <TeamLogo src={c.matchAwayLogo} name={c.matchAwayTeam} size={28} />
-                              </div>
-                              <div className="shrink-0 text-right">
-                                {won && <div className="text-sm font-bold text-green-400">🏆 Won</div>}
-                                {lost && <div className="text-sm font-bold text-red-400">✗ Lost</div>}
-                                {draw && <div className="text-sm font-bold text-yellow-400">🤝 Draw</div>}
-                                <div className="text-xs text-muted-foreground mt-0.5">
-                                  {c.stakeKes > 0 ? (won ? `+KES ${Math.round(c.stakeKes * 2 * 0.9).toLocaleString()}` : draw ? 'Refunded' : `-KES ${c.stakeKes.toLocaleString()}`) : 'Free'}
-                                </div>
-                              </div>
-                            </div>
-                            {opponent && (
-                              <div className="px-4 pb-3 flex items-center gap-2">
-                                <Avatar src={opponent.avatar ?? null} name={opponent.displayName || '?'} size={18} />
-                                <span className="text-xs text-muted-foreground">vs <span className="font-medium text-foreground">{opponent.displayName}</span></span>
-                                <span className="text-xs text-muted-foreground ml-auto">{new Date(c.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                              </div>
-                            )}
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Battle list */}
+            <section id="chz-battles" className="scroll-mt-16">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <h3 className="chz-sub mr-auto">⚔️ {listTitle}</h3>
+                <div className="flex items-center gap-1 text-[10px]">
+                  {[
+                    { label: 'All', value: '' },
+                    { label: '⚽', value: 'football' },
+                    { label: '🏀', value: 'basketball' },
+                    { label: '🎾', value: 'tennis' },
+                    { label: '🏏', value: 'cricket' },
+                  ].map(s => (
+                    <button key={s.value} onClick={() => setSportFilter(s.value)}
+                      className={`rounded-full border px-2 py-0.5 font-bold transition-colors ${sportFilter === s.value ? 'border-[#ffc21e]/60 bg-[#ffc21e]/15 chz-gold' : 'border-white/10 text-[#93a7ca] hover:text-white'}`}>
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {isLoading && (
+                <div className="flex justify-center py-16">
+                  <div className="w-8 h-8 border-2 border-[#ffc21e] border-t-transparent rounded-full animate-spin" />
+                </div>
+              )}
+
+              {/* History */}
+              {!isLoading && tab === 'history' && (
+                <div>
+                  {!user ? (
+                    <div className="chz-card text-center py-12 px-4">
+                      <div className="text-5xl mb-3">📜</div>
+                      <div className="text-base font-bold text-white mb-1">Sign in to see your history</div>
+                      <p className="text-xs text-[#a9bce0] mb-4">Your past challenge results will appear here.</p>
+                      <button onClick={() => openAuthModal('login')} className="chz-btn-gold px-6 py-2.5 text-sm">Sign In</button>
+                    </div>
+                  ) : myHistory.length === 0 ? (
+                    <div className="chz-card text-center py-12 px-4">
+                      <div className="text-5xl mb-3">📜</div>
+                      <div className="text-base font-bold text-white mb-1">No challenge history yet</div>
+                      <p className="text-xs text-[#a9bce0] mb-4">Your settled challenges will appear here.</p>
+                      <button onClick={handleNewChallenge} className="chz-btn-gold px-6 py-2.5 text-sm">+ Create a Challenge</button>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                        {[
+                          { label: 'Wins', value: myStats.wins, cls: 'text-emerald-400' },
+                          { label: 'Losses', value: myStats.losses, cls: 'text-rose-400' },
+                          { label: 'Draws', value: myStats.draws, cls: 'text-yellow-400' },
+                          { label: 'Earned', value: `KES ${myStats.earned.toLocaleString()}`, cls: 'chz-gold text-sm' },
+                        ].map(s => (
+                          <div key={s.label} className="chz-card p-3 text-center">
+                            <div className={`text-lg font-extrabold ${s.cls}`}>{s.value}</div>
+                            <div className="text-[10px] text-[#93a7ca] mt-0.5">{s.label}</div>
                           </div>
-                        );
-                      })}
+                        ))}
+                      </div>
+                      <div className="space-y-3">
+                        {myHistory.map(c => {
+                          const isMe = c.challengerId === user.id;
+                          const won = c.winnerId === user.id && !c.drawRefunded;
+                          const lost = c.winnerId !== null && c.winnerId !== user.id && !c.drawRefunded;
+                          const draw = c.drawRefunded;
+                          const opponent = isMe ? c.challenged : c.challenger;
+                          return (
+                            <div key={c.id} className={`rounded-xl border overflow-hidden ${
+                              won ? 'border-emerald-500/30 bg-emerald-500/5' :
+                              lost ? 'border-rose-500/20 bg-rose-500/5' :
+                              'border-white/10 bg-[#0c1e42]'
+                            }`}>
+                              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 flex-1 min-w-0">
+                                  <TeamLogo src={c.matchHomeLogo} name={c.matchHomeTeam} size={28} />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-sm font-semibold text-white truncate">{c.matchHomeTeam} vs {c.matchAwayTeam}</div>
+                                    <div className="text-xs text-[#93a7ca] truncate">{c.matchLeague} · {formatKickoff(c.matchKickoff, tzSettings.timezone)}</div>
+                                  </div>
+                                  <TeamLogo src={c.matchAwayLogo} name={c.matchAwayTeam} size={28} />
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  {won && <div className="text-sm font-bold text-emerald-400">🏆 Won</div>}
+                                  {lost && <div className="text-sm font-bold text-rose-400">✗ Lost</div>}
+                                  {draw && <div className="text-sm font-bold text-yellow-400">🤝 Draw</div>}
+                                  <div className="text-xs text-[#93a7ca] mt-0.5">
+                                    {c.stakeKes > 0 ? (won ? `+KES ${payoutFor(c).toLocaleString()}` : draw ? 'Refunded' : `-KES ${c.stakeKes.toLocaleString()}`) : 'Free'}
+                                  </div>
+                                </div>
+                              </div>
+                              {opponent && (
+                                <div className="px-4 pb-3 flex items-center gap-2">
+                                  <Avatar src={opponent.avatar ?? null} name={opponent.displayName || '?'} size={18} />
+                                  <span className="text-xs text-[#93a7ca]">vs <span className="font-medium text-white">{opponent.displayName}</span></span>
+                                  <span className="text-xs text-[#93a7ca] ml-auto">{new Date(c.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
+                  )}
+                </div>
+              )}
+
+              {/* Empty list states */}
+              {!isLoading && tab !== 'history' && sortedFiltered.length === 0 && (
+                <div className="chz-card text-center py-12 px-4">
+                  <div className="text-5xl mb-3">⚔️</div>
+                  <div className="text-base font-bold text-white mb-1">
+                    {tab === 'active' ? 'No active battles right now' : tab === 'pending' ? 'No open challenges' : tab === 'settled' ? 'No settled challenges yet' : 'No challenges yet'}
                   </div>
-                )}
-              </div>
-            )}
-
-            {!isLoading && tab !== 'history' && sortedFiltered.length === 0 && (
-              <div className="text-center py-16">
-                <div className="text-5xl mb-4">⚔️</div>
-                <div className="text-lg font-semibold text-foreground mb-1">
-                  {tab === 'active' ? 'No active battles right now' : tab === 'pending' ? 'No open challenges' : 'No settled challenges yet'}
-                </div>
-                <p className="text-sm text-muted-foreground mb-4">
-                  {tab === 'settled' ? 'Challenges settle when the match finishes.' : 'Be the first — pick a match and post a challenge.'}
-                </p>
-                {user && tab !== 'settled' && (
-                  <button onClick={() => setShowCreate(true)}
-                    className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold transition-colors">
-                    + Create a Challenge
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Active tab: group into Live Now, Upcoming, and In Progress sub-sections */}
-            {tab === 'active' && sortedFiltered.length > 0 ? (() => {
-              const liveCards = sortedFiltered.filter(c => trulyLive.some(x => x.id === c.id));
-              const upcomingCards = sortedFiltered.filter(c => upcomingActive.some(x => x.id === c.id));
-              // Challenges whose match kicked off >3h ago with no live feed data yet
-              // (common for newly finished matches not yet reflected in SSE stream)
-              const inProgressCards = sortedFiltered.filter(c =>
-                !trulyLive.some(x => x.id === c.id) && !upcomingActive.some(x => x.id === c.id)
-              );
-              return (
-                <div className="space-y-6">
-                  {liveCards.length > 0 && (
-                    <div>
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
-                        <span className="text-xs font-bold text-red-400 uppercase tracking-wide">Live Now</span>
-                        <div className="h-px flex-1 bg-red-500/20" />
-                      </div>
-                      <div className="space-y-3">
-                        {liveCards.map(c => (
-                          <ChallengeCard key={c.id} challenge={c} currentUserId={user?.id}
-                            onAccept={setAcceptTarget} onCancel={handleCancel}
-                            liveData={liveMap[c.matchId]} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {upcomingCards.length > 0 && (
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-bold text-primary uppercase tracking-wide">⏰ Upcoming</span>
-                        <div className="h-px flex-1 bg-primary/20" />
-                      </div>
-                      <div className="space-y-3">
-                        {upcomingCards.map(c => (
-                          <ChallengeCard key={c.id} challenge={c} currentUserId={user?.id}
-                            onAccept={setAcceptTarget} onCancel={handleCancel}
-                            liveData={liveMap[c.matchId]} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {inProgressCards.length > 0 && (
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wide">⚔️ In Progress</span>
-                        <div className="h-px flex-1 bg-border" />
-                      </div>
-                      <div className="space-y-3">
-                        {inProgressCards.map(c => (
-                          <ChallengeCard key={c.id} challenge={c} currentUserId={user?.id}
-                            onAccept={setAcceptTarget} onCancel={handleCancel}
-                            liveData={liveMap[c.matchId]} />
-                        ))}
-                      </div>
-                    </div>
+                  <p className="text-xs text-[#a9bce0] mb-4">
+                    {tab === 'settled' ? 'Challenges settle when the match finishes.' : 'Be the first — pick a match and post a challenge.'}
+                  </p>
+                  {tab !== 'settled' && (
+                    <button onClick={handleNewChallenge} className="chz-btn-gold px-6 py-2.5 text-sm">+ Create a Challenge</button>
                   )}
                 </div>
-              );
-            })() : tab !== 'history' && (
-              <div className="space-y-3">
-                {sortedFiltered.map(c => (
-                  <ChallengeCard key={c.id} challenge={c} currentUserId={user?.id}
-                    onAccept={setAcceptTarget} onCancel={handleCancel}
-                    liveData={liveMap[c.matchId]} />
-                ))}
-              </div>
-            )}
+              )}
+
+              {/* Active tab: grouped */}
+              {!isLoading && tab === 'active' && sortedFiltered.length > 0 ? (() => {
+                const liveCards = sortedFiltered.filter(c => trulyLive.some(x => x.id === c.id));
+                const upcomingCards = sortedFiltered.filter(c => upcomingActive.some(x => x.id === c.id));
+                const inProgressCards = sortedFiltered.filter(c =>
+                  !trulyLive.some(x => x.id === c.id) && !upcomingActive.some(x => x.id === c.id)
+                );
+                return (
+                  <div className="space-y-5">
+                    {liveCards.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                          <span className="text-[10px] font-extrabold text-rose-400 uppercase tracking-wider">Live Now</span>
+                          <div className="h-px flex-1 bg-rose-500/20" />
+                        </div>
+                        <div className="space-y-3">{renderCards(liveCards)}</div>
+                      </div>
+                    )}
+                    {upcomingCards.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-[10px] font-extrabold text-sky-400 uppercase tracking-wider">⏰ Upcoming</span>
+                          <div className="h-px flex-1 bg-sky-500/20" />
+                        </div>
+                        <div className="space-y-3">{renderCards(upcomingCards)}</div>
+                      </div>
+                    )}
+                    {inProgressCards.length > 0 && (
+                      <div>
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-[10px] font-extrabold text-[#a9bce0] uppercase tracking-wider">⚔️ In Progress</span>
+                          <div className="h-px flex-1 bg-white/10" />
+                        </div>
+                        <div className="space-y-3">{renderCards(inProgressCards)}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })() : !isLoading && tab !== 'history' && sortedFiltered.length > 0 && (
+                <div className="space-y-3">{renderCards(sortedFiltered)}</div>
+              )}
+            </section>
           </div>
 
-          {/* ── Right Sidebar ── */}
-          <div className="lg:col-span-3 space-y-3">
-            <ChallengeLeaderboard challenges={all} />
-            <RecentWins challenges={all} />
+          {/* ── Right ── */}
+          <div className="order-3 space-y-2.5 sm:space-y-3">
+            <RecentResults challenges={all} onViewAll={() => setTab('settled')} />
+
+            {/* Earn prizes banner */}
+            <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1749c9] via-[#123a9e] to-[#0a1f52] p-3.5">
+              <div className="pointer-events-none absolute -bottom-4 -right-2 text-6xl opacity-30">🎁</div>
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.18em] chz-gold">Betcheza Rewards</div>
+              <div className="mt-1 text-lg font-extrabold text-white leading-tight">Earn Points<br />&amp; Win Prizes!</div>
+              <p className="mt-1 text-[11px] text-[#d7e6ff]">Every correct pick builds your score and your prize money.</p>
+              <button onClick={handleNewChallenge} className="chz-btn-gold mt-3 px-4 py-2 text-xs">Start Now →</button>
+            </section>
+
             {!user && (
-              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-center">
-                <div className="text-xl mb-1.5">⚔️</div>
-                <div className="text-sm font-semibold text-foreground mb-1">Join the Arena</div>
-                <p className="text-xs text-muted-foreground mb-2">Sign up to post challenges and compete against other tipsters.</p>
-                <a href="/register" className="block py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold transition-colors">
-                  Sign Up Free
-                </a>
+              <div className="chz-card p-4 text-center border-[#ffc21e]/30">
+                <div className="text-xl mb-1">⚔️</div>
+                <div className="text-sm font-bold text-white mb-1">Join the Arena</div>
+                <p className="text-[11px] text-[#a9bce0] mb-2">Sign up free to post challenges and win cash prizes.</p>
+                <a href="/register" className="chz-btn-gold block py-2 text-sm">Sign Up Free</a>
               </div>
             )}
           </div>
