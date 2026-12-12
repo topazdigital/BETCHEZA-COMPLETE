@@ -51,7 +51,7 @@ function FormDots({ form }: { form?: string }) {
 function Crest({ name, src }: { name: string; src?: string }) {
   if (!src) {
     return (
-      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 text-xl font-black text-white ring-2 ring-white/30 sm:h-20 sm:w-20 sm:text-2xl">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-lg font-black text-white ring-2 ring-white/30 sm:h-20 sm:w-20 sm:text-2xl">
         {name.slice(0, 1).toUpperCase()}
       </span>
     );
@@ -61,7 +61,7 @@ function Crest({ name, src }: { name: string; src?: string }) {
     <img
       src={src}
       alt={name}
-      className="h-14 w-14 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:h-20 sm:w-20 lg:h-24 lg:w-24"
+      className="h-12 w-12 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] sm:h-20 sm:w-20 lg:h-24 lg:w-24"
     />
   );
 }
@@ -82,7 +82,7 @@ function TeamBlock({
   return (
     <div className="flex min-w-0 flex-col items-center text-center">
       <Crest name={name} src={logo} />
-      <span className="mt-1.5 line-clamp-2 text-[13px] font-black leading-tight text-white drop-shadow sm:mt-2 sm:text-lg lg:text-2xl">
+      <span className="mt-1.5 line-clamp-2 break-words text-[12px] font-black leading-[1.15] text-white drop-shadow sm:mt-2 sm:text-lg lg:text-2xl">
         {name.replace(/\s+(FC|AFC)$/i, '').trim()}
       </span>
       <FormDots form={form} />
@@ -135,9 +135,9 @@ export function MatchHero({
         }}
       />
       {/* Pitch strip at the bottom */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-[linear-gradient(180deg,rgba(16,185,129,0)_0%,rgba(16,185,129,0.30)_70%,rgba(16,185,129,0.55)_100%)]" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-[linear-gradient(180deg,rgba(16,185,129,0)_0%,rgba(16,185,129,0.30)_70%,rgba(16,185,129,0.55)_100%)] sm:h-14" />
 
-      <div className="relative px-2 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
+      <div className="relative px-2.5 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4">
         {/* League pill */}
         <div className="mb-3 flex justify-center sm:mb-4">
           <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-white/25 bg-[#0b2450]/80 px-3 py-1 text-[10px] font-bold text-white shadow-sm backdrop-blur sm:py-1.5 sm:text-xs">

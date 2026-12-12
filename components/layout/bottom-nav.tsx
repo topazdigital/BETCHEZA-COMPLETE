@@ -25,7 +25,7 @@ const fetcher = (url: string) => fetch(url).then(res => res.json());
 
 export function BottomNav() {
   const pathname = usePathname();
-  
+
   // Fetch live match count from the live-only endpoint (separate SWR key so it
   // doesn't conflict with the array-typed cache used by useLiveMatches / useMatchStats).
   const { data } = useSWR<{ stats?: { live?: number }; matches?: Array<{ status: string }> }>(
@@ -46,10 +46,13 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card pb-safe md:hidden">
-      <div className="grid h-12 grid-cols-5">
+    <nav
+      aria-label="Main navigation"
+      className="fixed inset-x-0 bottom-0 z-50 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+    >
+      <div className="mx-auto flex h-14 max-w-md items-stretch rounded-2xl border border-slate-200/80 bg-white/95 px-1 shadow-[0_8px_28px_rgba(11,30,70,0.18)] backdrop-blur">
         {navItems.map((item) => {
-          const isActive = pathname === item.href || 
+          const isActive = pathname === item.href ||
             (item.href !== '/' && pathname.startsWith(item.href));
           const Icon = item.icon;
 
@@ -57,22 +60,31 @@ export function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'relative flex flex-col items-center justify-center gap-0.5 transition-colors',
-                isActive
-                  ? 'text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
+                'group relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors',
+                isActive ? 'text-[#1d4ed8]' : 'text-slate-500 active:text-[#0b1e46]'
               )}
             >
-              <div className="relative">
-                <Icon className={cn('h-4 w-4', isActive && 'text-primary')} />
+              {isActive && (
+                <span className="absolute top-0 h-[3px] w-6 rounded-full bg-[#1d4ed8]" />
+              )}
+              <span
+                className={cn(
+                  'relative flex h-7 w-10 items-center justify-center rounded-lg transition-colors',
+                  isActive ? 'bg-[#eaf1fe]' : 'group-active:bg-slate-100'
+                )}
+              >
+                <Icon className={cn('h-[18px] w-[18px]', isActive ? 'stroke-[2.4]' : 'stroke-[1.9]')} />
                 {item.badge && liveCount > 0 && (
-                  <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
-                    {liveCount > 99 ? '99+' : liveCount}
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+                    {liveCount > 9 ? '9+' : liveCount}
                   </span>
                 )}
-              </div>
-              <span className="text-[9px] font-medium">{item.label}</span>
+              </span>
+              <span className={cn('text-[10px] leading-none', isActive ? 'font-bold' : 'font-semibold')}>
+                {item.label}
+              </span>
             </Link>
           );
         })}

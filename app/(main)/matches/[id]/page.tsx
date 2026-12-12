@@ -1037,6 +1037,24 @@ export default function MatchDetailPage({ params }: PageProps) {
   }
   const searchParams = useSearchParams()
 
+  // Deep link: /matches/<slug>?tab=tips opens the Betting Tips tab (used by
+  // the "All Tips" button on the match lists). Scrolls the tabs into view once.
+  useEffect(() => {
+    const tab = searchParams?.get('tab')
+    if (!tab) return
+    const allowed = ['overview', 'stats', 'h2h', 'standings', 'form', 'odds', 'tips', 'news']
+    if (!allowed.includes(tab)) return
+    setActiveTab(tab)
+    const scroll = window.setTimeout(() => {
+      const list = document.getElementById('match-tabs')
+      list?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // Bring the deep-linked tab into view horizontally on phones.
+      const active = list?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+      if (list && active) list.scrollTo({ left: Math.max(0, active.offsetLeft - 8), behavior: 'smooth' })
+    }, 200)
+    return () => window.clearTimeout(scroll)
+  }, [searchParams])
+
   // Auto-open the tip modal when ?action=tip is in the URL
   // Also reads ?marketKey + ?outcome + ?odds for pre-fill (used by bet slip "Post as Tip")
   useEffect(() => {
@@ -1359,7 +1377,7 @@ export default function MatchDetailPage({ params }: PageProps) {
 
         {/* ─── TABS — 5 tabs: Tips | Match | Analysis | Table | News ─── */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-3 flex h-11 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-[linear-gradient(90deg,#0d2a5c_0%,#14397e_100%)] p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList id="match-tabs" className="mb-3 flex h-10 w-full items-center justify-start gap-0.5 overflow-x-auto rounded-lg bg-[linear-gradient(90deg,#0d2a5c_0%,#14397e_100%)] p-1 shadow-sm [scrollbar-width:none] sm:h-11 [&::-webkit-scrollbar]:hidden">
             <TabsTrigger value="overview" className={tabTriggerClass}>
               <BarChart3 className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
               Match Analysis
@@ -1368,9 +1386,13 @@ export default function MatchDetailPage({ params }: PageProps) {
               <PieChart className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
               Statistics
             </TabsTrigger>
+            <TabsTrigger value="h2h" className={tabTriggerClass}>
+              <Users className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Head to Head
+            </TabsTrigger>
             <TabsTrigger value="standings" className={tabTriggerClass}>
               <Scale className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
-              Head to Head
+              Standings
             </TabsTrigger>
             <TabsTrigger value="form" className={tabTriggerClass}>
               <TrendingUp className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
@@ -1416,30 +1438,63 @@ export default function MatchDetailPage({ params }: PageProps) {
               }}
             />
 
-        {/* ─── PROMINENT "ADD TIP" CTA — hidden for finished matches ─── */}
+        {/* ─── "ADD TIP" CTA — matches the site card style, hidden when finished ─── */}
         {!(isFinished || isPostponed) && (
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent px-2.5 py-1.5">
-            <div className="flex items-center gap-2 min-w-0">
-              <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#c7d9f8] bg-white px-3 py-2.5 shadow-sm">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#eaf1fe]">
+                <Star className="h-3.5 w-3.5 text-[#1d4ed8]" />
+              </span>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold leading-tight">
+                <p className="text-[12px] font-bold leading-tight text-[#0b1e46]">
                   {tips.length > 0
-                    ? `${tips.length} tipster${tips.length === 1 ? '' : 's'} have already posted`
-                    : 'Be the first to post a tip on this match'}
+                    ? `${tips.length} tipster${tips.length === 1 ? '' : 's'} already posted`
+                    : 'No tips yet — be the first to post'}
                 </p>
-                <p className="text-[9px] text-muted-foreground leading-tight">
-                  Pick from 25+ markets — 1X2, Asian Handicap, BTTS, Over/Under, HT/FT…
+                <p className="text-[10px] leading-tight text-slate-500">
+                  Pick a market and post your prediction with the bookmaker price.
                 </p>
               </div>
+              {tips.length > 0 && (
+                <div className="ml-1 hidden items-center sm:flex">
+                  {tips.slice(0, 4).map((t, i) => (
+                    <Avatar
+                      key={t.id}
+                      className={cn(
+                        'h-6 w-6 border-2 border-white',
+                        i > 0 && '-ml-2',
+                      )}
+                    >
+                      {t.tipster.avatar && <AvatarImage src={t.tipster.avatar} alt={t.tipster.displayName} />}
+                      <AvatarFallback className="bg-[#eaf1fe] text-[9px] font-bold text-[#1d4ed8]">
+                        {t.tipster.displayName.slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  ))}
+                </div>
+              )}
             </div>
-            <Button
-              size="sm"
-              className="h-7 gap-1 px-2 text-[11px] bg-amber-500 text-amber-950 hover:bg-amber-400 font-bold shadow-sm"
-              onClick={() => setTipModalOpen(true)}
-            >
-              <Star className="h-3 w-3" />
-              Add Tip
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {tips.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-[11px] font-semibold text-[#1d4ed8] hover:bg-[#eaf1fe]"
+                  onClick={() => setActiveTab('tips')}
+                >
+                  View tips
+                  <ChevronRight className="h-3 w-3" />
+                </Button>
+              )}
+              <Button
+                size="sm"
+                className="h-7 gap-1 bg-[#1d4ed8] px-2.5 text-[11px] font-bold text-white hover:bg-[#1a45c0]"
+                onClick={() => setTipModalOpen(true)}
+              >
+                <Star className="h-3 w-3" />
+                Add Tip
+              </Button>
+            </div>
           </div>
         )}
 
@@ -1731,9 +1786,15 @@ export default function MatchDetailPage({ params }: PageProps) {
                           )}>{r}</span>
                         )) : <span className="text-[11px] text-slate-400">No form data</span>}
                       </div>
-                      <p className="text-[12px] text-slate-600">
-                        Last {results.length || 0}: <strong className="text-[#0b1e46]">{wins}W</strong> · {draws}D · {losses}L
-                      </p>
+                      {results.length > 0 ? (
+                        <p className="text-[12px] text-slate-600">
+                          Last {results.length}: <strong className="text-[#0b1e46]">{wins}W</strong> · {draws}D · {losses}L
+                        </p>
+                      ) : (
+                        <p className="text-[12px] text-slate-500">
+                          No recent results published for this competition.
+                        </p>
+                      )}
                       {standing && (
                         <p className="text-[12px] text-slate-600">
                           Position {ordinal(standing.position) || '-'} · {standing.points} pts from {standing.played} games
@@ -2301,13 +2362,34 @@ export default function MatchDetailPage({ params }: PageProps) {
                 )
               })
             ) : (
-              <Card>
-                <CardContent className="py-14 text-center text-muted-foreground">
-                  <Trophy className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                  <p className="font-semibold">No standings available</p>
-                  <p className="text-sm mt-1">Table data isn&apos;t published for this competition.</p>
-                </CardContent>
-              </Card>
+              <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+                <div className="flex items-center gap-2 bg-[linear-gradient(90deg,#0d2a5c_0%,#1b4f9c_100%)] px-3 py-2.5 text-white">
+                  <Trophy className="h-4 w-4" />
+                  <h2 className="text-sm font-bold">League Table</h2>
+                </div>
+                <div className="px-4 py-10 text-center">
+                  <Trophy className="mx-auto mb-3 h-10 w-10 text-[#c7d9f8]" />
+                  <p className="text-sm font-semibold text-[#0b1e46]">
+                    No league table for {match.league.name}
+                  </p>
+                  <p className="mx-auto mt-1 max-w-md text-[12px] leading-relaxed text-slate-500">
+                    Cup ties, international fixtures and some smaller competitions have no league
+                    table. Use the Head to Head tab to compare the two teams instead.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <Button size="sm" variant="outline" className="h-8" onClick={() => setActiveTab('h2h')}>
+                      <Users className="mr-1 h-3.5 w-3.5" />
+                      Head to Head
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="h-8">
+                      <Link href={match.league.slug ? `/competitions/${match.league.slug}` : '/competitions'}>
+                        Competition page
+                        <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              </div>
             )}
           </TabsContent>
 
@@ -2349,11 +2431,6 @@ export default function MatchDetailPage({ params }: PageProps) {
               )}
               <MatchInfoRail
                 match={match!}
-                bookmakerOdds={bookmakerOdds}
-                hasRealOdds={hasRealOdds}
-                standings={standings ?? []}
-                h2h={h2h ?? []}
-                onJumpToTab={setActiveTab}
                 isFinished={isFinished}
                 isPostponed={isPostponed}
                 openTipWithPrefill={openTipWithPrefill}
@@ -2672,7 +2749,7 @@ function MarketsSection({ match, isFinished, isPostponed, onShareTip }: { match:
           {isFinished ? (
             <span className="text-[10px] font-semibold text-rose-500/70 flex-none">Closed</span>
           ) : (
-            <span className="text-[10px] text-muted-foreground flex-none">Tap to add to slip</span>
+            <span className="text-[10px] text-muted-foreground flex-none">Bookmaker prices</span>
           )}
         </div>
 
@@ -2780,191 +2857,30 @@ function MarketsSection({ match, isFinished, isPostponed, onShareTip }: { match:
 
 // ===== Right rail =====
 
+/**
+ * Right rail. The venue, competition, date, form and last meetings are already
+ * in the Match Analysis tab and the Head to Head tab, so this column only
+ * carries the pick and the live market list.
+ */
 function MatchInfoRail({
   match,
-  bookmakerOdds,
-  hasRealOdds,
-  standings,
-  h2h,
-  onJumpToTab,
   isFinished,
   isPostponed,
   openTipWithPrefill,
 }: {
   match: MatchDetails['match']
-  bookmakerOdds: BookmakerOdd[]
-  hasRealOdds: boolean
-  standings: StandingsGroup[]
-  h2h: H2HGame[]
-  onJumpToTab: (tab: string) => void
   isFinished?: boolean
   isPostponed?: boolean
   openTipWithPrefill?: (marketKey: string, outcome: { name: string; price: number }) => void
 }) {
-  const timezone = getBrowserTimezone()
-  const NO_DRAW = new Set(['basketball', 'baseball', 'tennis', 'mma'])
-  const isTwoWay = NO_DRAW.has(match.sport?.slug ?? '')
-  const consensus = bookmakerOdds.length > 0 ? bookmakerOdds[0] : null
-  const allRows = standings.flatMap(g => g.rows)
-  // Fuzzy team-name match: ESPN's standings sometimes return a slightly
-  // different display name than the scoreboard ("Man United" vs "Manchester
-  // United Football Club"), which broke the strict-equality lookup and made
-  // the sidebar Form widget render with a placeholder crest instead of the
-  // real club logo. Normalise to lowercase alphanumerics and accept either a
-  // full match or a substring match in either direction.
-  const norm = (s?: string) =>
-    (s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-  const findStanding = (teamName: string) => {
-    const n = norm(teamName)
-    if (!n) return undefined
-    return (
-      allRows.find(r => norm(r.teamName) === n) ||
-      allRows.find(r => {
-        const rn = norm(r.teamName)
-        return rn && (rn.includes(n) || n.includes(rn))
-      })
-    )
-  }
-  const homeStandingRaw = findStanding(match.homeTeam.name)
-  const awayStandingRaw = findStanding(match.awayTeam.name)
-  const homeStanding = homeStandingRaw
-    ? { ...homeStandingRaw, teamLogo: homeStandingRaw.teamLogo || match.homeTeam.logo }
-    : undefined
-  const awayStanding = awayStandingRaw
-    ? { ...awayStandingRaw, teamLogo: awayStandingRaw.teamLogo || match.awayTeam.logo }
-    : undefined
-  const last3H2H = Array.isArray(h2h) ? h2h.slice(0, 3) : []
-
+  if (!match.markets || match.markets.length === 0) return null
   return (
-    <>
-      {/* Match info */}
-      <Card>
-        <CardContent className="p-4 space-y-3 text-sm">
-          <h3 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground mb-2">Match Info</h3>
-          {match.venue && (
-            <div className="flex items-start gap-2">
-              <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <p className="font-medium truncate">{match.venue}</p>
-                {match.venueCity && <p className="text-xs text-muted-foreground truncate">{match.venueCity}{match.venueCountry ? `, ${match.venueCountry}` : ''}</p>}
-              </div>
-            </div>
-          )}
-          {match.league && (
-            <div className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="font-medium truncate">{match.league.name}</span>
-              {match.league.countryCode && (
-                <FlagIcon countryCode={match.league.countryCode} size="sm" />
-              )}
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
-            <span className="text-xs">{formatDate(match.kickoffTime, timezone)} · {formatTime(match.kickoffTime, timezone)}</span>
-          </div>
-          {match.attendance && (
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className="text-xs">{match.attendance.toLocaleString()} attendance</span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Bookmaker odds comparison lives in the Odds tab — no repeat here */}
-
-      {/* Betting markets */}
-      {match.markets && match.markets.length > 0 && (
-        <MarketsSection match={match} isFinished={isFinished} isPostponed={isPostponed} onShareTip={openTipWithPrefill} />
-      )}
-
-      {/* Standings snapshot */}
-      {(homeStanding || awayStanding) && (
-        <Card>
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Form</h3>
-              <button
-                onClick={() => onJumpToTab('standings')}
-                className="text-xs text-primary hover:underline"
-              >
-                Table →
-              </button>
-            </div>
-            {[homeStanding, awayStanding].filter(Boolean).map((t, i) => {
-              const tHref = t!.teamId ? teamHref(t!.teamName, t!.teamId) : null
-              const Wrap: React.ElementType = tHref ? Link : 'div'
-              const wProps = tHref ? { href: tHref } : {}
-              return (
-                <Wrap
-                  key={i}
-                  {...(wProps as Record<string, unknown>)}
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-2.5 py-1.5 transition-colors',
-                    tHref && 'hover:bg-muted/60 cursor-pointer group',
-                  )}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-xs text-muted-foreground w-5 text-right">{t!.position ?? '-'}</span>
-                    <TeamLogo teamName={t!.teamName ?? ''} logoUrl={t!.teamLogo} size="sm" />
-                    <span className={cn('font-medium text-xs truncate', tHref && 'group-hover:text-primary group-hover:underline')}>{t!.teamName}</span>
-                  </div>
-                  <span className="font-bold text-xs tabular-nums">{t!.points} pts</span>
-                </Wrap>
-              )
-            })}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* H2H teaser */}
-      {last3H2H.length > 0 && (
-        <Card>
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Last Meetings</h3>
-              <button
-                onClick={() => onJumpToTab('h2h')}
-                className="text-xs text-primary hover:underline"
-              >
-                All →
-              </button>
-            </div>
-            {last3H2H.map((g, i) => {
-              const hs = g.home.score ?? 0
-              const as_ = g.away.score ?? 0
-              const detail = g.matchId ? `/matches/${matchToSlug(g.matchId, g.home.name, g.away.name)}` : null
-              const inner = (
-                <>
-                  <span className="truncate flex-1 text-right font-medium">{g.home.name}</span>
-                  <span className="font-mono font-bold tabular-nums px-2 py-0.5 rounded bg-muted">
-                    {hs}-{as_}
-                  </span>
-                  <span className="truncate flex-1 font-medium">{g.away.name}</span>
-                </>
-              )
-              if (detail) {
-                return (
-                  <Link
-                    key={i}
-                    href={detail}
-                    className="flex items-center justify-between gap-2 text-xs rounded-md px-1 py-1 -mx-1 hover:bg-muted/40 transition-colors"
-                  >
-                    {inner}
-                  </Link>
-                )
-              }
-              return (
-                <div key={i} className="flex items-center justify-between gap-2 text-xs px-1 py-1">
-                  {inner}
-                </div>
-              )
-            })}
-          </CardContent>
-        </Card>
-      )}
-    </>
+    <MarketsSection
+      match={match}
+      isFinished={isFinished}
+      isPostponed={isPostponed}
+      onShareTip={openTipWithPrefill}
+    />
   )
 }
 

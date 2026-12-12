@@ -243,11 +243,22 @@ export function MatchAnalysisGrid({
 
         <Card title="Our Analysis" icon={<Target className="h-3.5 w-3.5" />}>
           <p className="text-[12px] leading-relaxed text-slate-600">{tip.analysis}</p>
-          <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-amber-300 px-3 py-2 text-[#0b2450]">
-            <ThumbsUp className="h-4 w-4 shrink-0" />
-            <span className="text-[12px] font-black leading-tight">
-              Our Tip: {tip.label} ({tip.price.toFixed(2)})
-            </span>
+          <div className="mt-2.5 rounded-lg border border-[#c7d9f8] bg-[#f6f9ff] px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Our tip</p>
+            <div className="mt-0.5 flex items-center gap-2">
+              <ThumbsUp className="h-4 w-4 shrink-0 text-[#1d4ed8]" />
+              <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-[#0b1e46]">
+                {tip.label}
+              </span>
+              {tip.price > 0 && (
+                <span className="shrink-0 rounded-md bg-[#0b1e46] px-2 py-0.5 font-mono text-[12px] font-black text-white">
+                  {tip.price.toFixed(2)}
+                </span>
+              )}
+            </div>
+            {tip.confidence > 0 && (
+              <p className="mt-1 text-[10px] text-slate-500">Model confidence {tip.confidence}%</p>
+            )}
           </div>
         </Card>
       </div>

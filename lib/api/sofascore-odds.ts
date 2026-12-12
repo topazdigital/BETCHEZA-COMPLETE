@@ -70,16 +70,22 @@ const BLOCK_BACKOFF_MS = 15 * 60 * 1000;
 let _blockedUntil = 0;
 let _blockWarned = false;
 
-/** Extract a decimal odd from a SofaScore choice object. */
+/**
+ * Extract a decimal odd from a SofaScore choice object.
+ *
+ * `odds` is the decimal price and is tried first. `sourceOdds` is the price in
+ * the feed provider's own format (fractional or American for some books), so
+ * it is only a fallback and only when the value is a believable decimal price.
+ */
 function extractOdds(choice: SSChoice): number {
-  if (typeof choice.sourceOdds === 'number' && choice.sourceOdds > 1) {
-    return choice.sourceOdds;
-  }
   const raw = choice.odds;
   if (typeof raw === 'number' && raw > 1) return raw;
   if (typeof raw === 'string') {
     const parsed = parseFloat(raw);
     if (!isNaN(parsed) && parsed > 1) return parsed;
+  }
+  if (typeof choice.sourceOdds === 'number' && choice.sourceOdds > 1 && choice.sourceOdds < 1000) {
+    return choice.sourceOdds;
   }
   return 0;
 }

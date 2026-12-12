@@ -55,7 +55,7 @@ export function HomeHero({
   }, [index, paused, go]);
 
   const controls = (
-    <div className="mt-4 flex items-center gap-2.5">
+    <div className="mt-3 flex items-center gap-2.5 sm:mt-4">
       <div className="flex items-center gap-1.5">
         {Array.from({ length: DOTS }).map((_, i) => (
           <button
@@ -92,7 +92,7 @@ export function HomeHero({
   return (
     <section
       aria-label="Betcheza highlights"
-      className="relative isolate h-[340px] w-full overflow-hidden bg-[#06122c] sm:h-[320px] lg:h-[300px]"
+      className="relative isolate h-[320px] w-full overflow-hidden bg-[#06122c] sm:h-[300px] lg:h-[285px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -117,7 +117,7 @@ export function HomeHero({
                 <Sparkles className="h-3 w-3 text-amber-300" />
                 The 7-day plan
               </span>
-              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+              <h1 className="mt-2 max-w-xl text-[1.55rem] font-black leading-[1.02] tracking-[-0.03em] text-white sm:text-[2rem] lg:text-[2.15rem]">
                 Turn 1,000 KSh
                 <br />
                 into{' '}
@@ -194,7 +194,7 @@ export function HomeHero({
                   </span>
                 )}
               </div>
-              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+              <h1 className="mt-2 max-w-xl text-[1.55rem] font-black leading-[1.02] tracking-[-0.03em] text-white sm:text-[2rem] lg:text-[2.15rem]">
                 Every match. Every minute.
                 <br />
                 <span className="text-red-300">Live tips.</span>
@@ -253,7 +253,7 @@ export function HomeHero({
                   <Trophy className="h-3 w-3" />
                   Win cash
                 </span>
-                <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+                <h1 className="mt-2 max-w-xl text-[1.55rem] font-black leading-[1.02] tracking-[-0.03em] text-white sm:text-[2rem] lg:text-[2.15rem]">
                   Compete. Climb the board.
                   <br />
                   <span className="text-amber-300">Win real cash.</span>
@@ -310,7 +310,7 @@ export function HomeHero({
                 <Zap className="h-3 w-3" />
                 AI Predictor
               </span>
-              <h1 className="mt-2 max-w-xl text-[1.7rem] font-black leading-[0.98] tracking-[-0.03em] text-white sm:text-[2.1rem] lg:text-[2.3rem]">
+              <h1 className="mt-2 max-w-xl text-[1.55rem] font-black leading-[1.02] tracking-[-0.03em] text-white sm:text-[2rem] lg:text-[2.15rem]">
                 Let AI pick your next
                 <br />
                 <span className="text-cyan-300">winning bet.</span>

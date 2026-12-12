@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Calendar, Search, Clock, ChevronDown, ChevronRight, CalendarDays, CalendarClock,
-  Flame, TrendingUp, Star, Trophy, Zap, ChevronUp, Globe, BarChart2, ListFilter,
+  Flame, TrendingUp, Star, Trophy, Zap, ChevronUp, Globe, BarChart2, ListFilter, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import { SportsFilter } from '@/components/sports/sports-filter';
 import { BestBetsPanel } from '@/components/home/best-bets-panel';
 import { MatchCardNew } from '@/components/matches/match-card-new';
 import { MatchRowLight } from '@/components/matches/match-row-light';
+import { MatchPreviewDialog, type PreviewMatch } from '@/components/matches/match-preview-dialog';
 import { FlagIcon } from '@/components/ui/flag-icon';
 import { SportIcon, LeagueFlag } from '@/components/ui/team-logo';
 import { getSportIcon } from '@/lib/sports-data';
@@ -314,6 +315,7 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
   );
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all');
   const [leagueFilter, setLeagueFilter] = useState(searchParams.get('league') || 'all');
+  const [previewMatch, setPreviewMatch] = useState<PreviewMatch | null>(null);
 
   const [dateTab, setDateTab] = useState<DateTab>(() => {
     const t = searchParams.get('tab');
@@ -576,18 +578,25 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
     <div className="light-scope min-h-screen bg-[#eef4ff] pb-10">
 
       {/* ── Header band (no hero image) ── */}
-      <div style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }} className="text-white">
-        <div className="mx-auto max-w-7xl px-4 pb-4 pt-5">
+      <div
+        style={{ background: 'linear-gradient(115deg,#0b2450 0%,#123a86 55%,#0a1f45 100%)' }}
+        className="relative overflow-hidden text-white"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_120%_at_85%_-20%,rgba(59,130,246,0.35),transparent_60%)]"
+        />
+        <div className="relative mx-auto max-w-7xl px-3 pb-4 pt-4 sm:px-4 sm:pt-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight md:text-3xl">
+              <h1 className="flex items-center gap-2 text-[22px] font-black tracking-tight sm:text-2xl md:text-3xl">
                 <span aria-hidden="true">{selectedSportId ? getSportIcon(ALL_SPORTS.find(s => s.id === selectedSportId)?.slug || '') : '🏆'}</span>
                 {(() => {
                   const sport = ALL_SPORTS.find(s => s.id === selectedSportId);
                   return sport ? `${sport.name} Matches` : 'All Matches';
                 })()}
               </h1>
-              <p className="mt-1 text-sm font-medium text-blue-100/85">
+              <p className="mt-1 text-[12px] font-medium text-blue-100/85 sm:text-sm">
                 {dateTab === 'upcoming'
                   ? 'Upcoming Fixtures, Predictions & Tips'
                   : dateTab === 'calendar' && calendarDate
@@ -596,11 +605,11 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                 <span className="font-bold text-amber-300">Predictions & Tips</span>
               </p>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex w-full gap-1.5 sm:w-auto">
               <button
                 onClick={() => setStatusFilter(statusFilter === 'live' ? 'all' : 'live')}
                 className={cn(
-                  'flex h-7 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors',
+                  'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-colors sm:flex-none',
                   statusFilter === 'live'
                     ? 'border-rose-300 bg-rose-500 text-white'
                     : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
@@ -612,7 +621,7 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                 </span>
                 {displayStats.live} Live
               </button>
-              <span className="flex h-7 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-[11px] font-bold text-white">
+              <span className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-[11px] font-bold text-white sm:flex-none">
                 <Clock className="h-3 w-3" />
                 {dateTab === 'upcoming' ? `${displayStats.upcoming} Upcoming` : `${displayStats.today} Today`}
               </span>
@@ -644,7 +653,7 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                   <Calendar className="h-4 w-4 text-[#1d4ed8]" />
                   {dateTab === 'upcoming' ? 'Upcoming Matches' : "Today's Matches"}
                 </h2>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="-mx-1 flex w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
                   {Array.from({ length: 4 }, (_, i) => {
                     const d = new Date();
                     d.setDate(d.getDate() + i);
@@ -680,47 +689,107 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
               </div>
 
               {/* Filters */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 sm:px-4">
-                <div className="relative min-w-[140px] flex-1 sm:max-w-[220px]">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <div className="border-b border-slate-100 bg-slate-50/60 px-3 py-2.5 sm:px-4">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                  <div className="relative col-span-2 min-w-0 sm:max-w-[240px] sm:flex-1">
+                    <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      aria-label="Search teams or leagues"
+                      placeholder="Search teams, leagues..."
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-[12px] text-[#0b1e46] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/15 sm:h-8"
+                    />
+                    {search && (
+                      <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        aria-label="Clear search"
+                        className="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    aria-label="Match status"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-600 focus:border-[#1d4ed8] focus:outline-none sm:h-8 sm:w-auto"
+                  >
+                    {statusOptions.map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={leagueFilter}
+                    onChange={(e) => setLeagueFilter(e.target.value)}
+                    aria-label="League"
+                    className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-[12px] font-medium text-slate-600 focus:border-[#1d4ed8] focus:outline-none sm:h-8 sm:max-w-[170px] sm:w-auto"
+                  >
+                    <option value="all">All Leagues</option>
+                    {relevantLeagues.map(league => (
+                      <option key={league.id} value={league.slug}>{league.name}</option>
+                    ))}
+                  </select>
                   <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search teams, leagues..."
-                    className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-[12px] text-[#0b1e46] placeholder:text-slate-400 focus:border-[#1d4ed8] focus:outline-none"
+                    type="date"
+                    value={calendarDate}
+                    onChange={(e) => { handleCalendarDate(e.target.value); handleDateTab('calendar'); }}
+                    aria-label="Match date"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-600 focus:border-[#1d4ed8] focus:outline-none sm:h-8 sm:w-auto"
                   />
+                  <button
+                    onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); handleDateTab('today'); }}
+                    className="col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-500 hover:bg-slate-100 sm:col-span-1 sm:h-8"
+                  >
+                    <ListFilter className="h-3.5 w-3.5" />Clear all
+                  </button>
                 </div>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[12px] text-slate-600 focus:border-[#1d4ed8] focus:outline-none"
-                >
-                  {statusOptions.map(option => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-                <select
-                  value={leagueFilter}
-                  onChange={(e) => setLeagueFilter(e.target.value)}
-                  className="h-8 max-w-[160px] rounded-md border border-slate-200 bg-white px-2 text-[12px] text-slate-600 focus:border-[#1d4ed8] focus:outline-none"
-                >
-                  <option value="all">All Leagues</option>
-                  {relevantLeagues.map(league => (
-                    <option key={league.id} value={league.slug}>{league.name}</option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  value={calendarDate}
-                  onChange={(e) => { handleCalendarDate(e.target.value); handleDateTab('calendar'); }}
-                  className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-600"
-                />
-                <button
-                  onClick={() => { setSearch(''); setStatusFilter('all'); setLeagueFilter('all'); setSelectedSportId(null); }}
-                  className="flex h-8 items-center gap-1 rounded-md border border-slate-200 px-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-50"
-                >
-                  <ListFilter className="h-3.5 w-3.5" />Clear
-                </button>
+
+                {/* Active filter chips — tap one to remove it. */}
+                {(() => {
+                  const chips: Array<{ key: string; label: string; clear: () => void }> = [];
+                  if (selectedSportId) {
+                    const sport = ALL_SPORTS.find(s => s.id === selectedSportId);
+                    if (sport) chips.push({ key: 'sport', label: `${getSportIcon(sport.slug)} ${sport.name}`, clear: () => handleSelectSport(null) });
+                  }
+                  if (leagueFilter !== 'all') {
+                    const league = ALL_LEAGUES.find(l => l.slug === leagueFilter);
+                    chips.push({ key: 'league', label: league?.name || leagueFilter, clear: () => setLeagueFilter('all') });
+                  }
+                  if (statusFilter !== 'all') {
+                    const option = statusOptions.find(o => o.value === statusFilter);
+                    chips.push({ key: 'status', label: option?.label || statusFilter, clear: () => setStatusFilter('all') });
+                  }
+                  if (dateTab === 'calendar') {
+                    chips.push({
+                      key: 'date',
+                      label: new Date(calendarDate + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+                      clear: () => handleDateTab('today'),
+                    });
+                  }
+                  if (search.trim()) {
+                    chips.push({ key: 'search', label: `“${search.trim()}”`, clear: () => setSearch('') });
+                  }
+                  if (!chips.length) return null;
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Filters</span>
+                      {chips.map(chip => (
+                        <button
+                          key={chip.key}
+                          type="button"
+                          onClick={chip.clear}
+                          className="inline-flex max-w-[180px] items-center gap-1 rounded-full border border-[#c7d9f8] bg-white py-0.5 pl-2 pr-1 text-[10.5px] font-semibold text-[#1d4ed8] hover:bg-[#eff5ff]"
+                        >
+                          <span className="truncate">{chip.label}</span>
+                          <X className="h-3 w-3 shrink-0 opacity-60" />
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:px-4">
@@ -759,7 +828,12 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                           </Link>
                         </div>
                         {leagueMatches.map(match => (
-                          <MatchRowLight key={match.id} match={match} timezone={getBrowserTimezone()} />
+                          <MatchRowLight
+                            key={match.id}
+                            match={match}
+                            timezone={getBrowserTimezone()}
+                            onPreview={(m) => setPreviewMatch(m as PreviewMatch)}
+                          />
                         ))}
                       </div>
                     );
@@ -844,6 +918,13 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
           </Link>
         </div>
       </div>
+
+      <MatchPreviewDialog
+        match={previewMatch}
+        timezone={getBrowserTimezone()}
+        sportSlug={previewMatch?.sport?.slug}
+        onClose={() => setPreviewMatch(null)}
+      />
     </div>
   );
 }

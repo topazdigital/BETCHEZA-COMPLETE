@@ -26,6 +26,7 @@ import {
   upsertNewsArticles,
   type IndexedNewsArticle,
 } from '@/lib/news-article-index';
+import { sanitizeMarkets } from '@/lib/markets/market-sanitize';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 30;
@@ -1582,6 +1583,14 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         finalMarkets = mergeDetailMarkets(bookMarkets, finalMarkets);
       }
     }
+
+    // Drop or relabel rows a provider sent in the wrong shape (team totals on
+    // the plain Over/Under key, broken double-chance words, impossible
+    // overrounds) so every price the page shows is one a book really quotes.
+    finalMarkets = sanitizeMarkets(finalMarkets, {
+      homeTeam: match.homeTeam.name,
+      awayTeam: match.awayTeam.name,
+    });
 
     const bookmakerOdds = summary ? buildBookmakerOdds(summary, hasDraw) : [];
 
