@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
-import { Trophy, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
-import BookmakerCards from './bookmaker-cards';
-import { JackpotNotifyButton } from '@/components/jackpots/jackpot-notify-button';
+import JackpotsBoard from './jackpots-board';
 import { SUPPORTED_BOOKMAKERS } from '@/lib/jackpot-types';
 
 export const dynamic = 'force-dynamic';
@@ -153,108 +151,88 @@ export default function JackpotsPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-        <div>
-          <div className="flex items-start justify-between gap-3 mb-1">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
-                <Trophy className="h-5 w-5 text-amber-500" />
+
+      <div id="jp" className="-mt-3 sm:-mt-4">
+        <div className="mx-auto max-w-[1440px] space-y-2.5 px-2 py-3 sm:space-y-3 sm:px-4 sm:py-5">
+
+          {/* ── Hero ── */}
+          <section className="jp-hero">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/jackpots/hero.jpg" alt="" aria-hidden="true" className="jp-hero-img" />
+            <div className="jp-hero-shade" />
+            <div className="relative z-10 flex min-h-[150px] flex-col justify-between gap-3 px-4 py-4 sm:min-h-[180px] sm:flex-row sm:items-center sm:px-8 sm:py-6">
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] jp-gold sm:text-xs">Betcheza Jackpots</div>
+                <h1 className="mt-1 text-[26px] font-black leading-none text-white sm:text-4xl xl:text-5xl">
+                  Jackpot <span className="jp-gold">Predictions</span>
+                </h1>
+                <p className="mt-1 text-xs font-semibold text-[#d7e6ff] sm:text-base">
+                  Compare jackpots. Study every fixture. Make your picks.
+                </p>
+                <p className="mt-1 hidden max-w-xl text-xs text-[#a9bce0] sm:block">
+                  Free AI picks, banker selections and confidence ratings for every Kenyan jackpot.
+                </p>
               </div>
-              <div>
-                <h1 className="text-2xl font-extrabold tracking-tight">Kenya Jackpot Predictions Today</h1>
-                <p className="text-sm text-muted-foreground">Free AI tips for SportPesa Mega Jackpot, Betika Grand Jackpot, OdiBets & more — updated daily</p>
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="rounded-lg bg-[#ffc21e] px-3 py-2 text-[#0b1730] shadow-lg">
+                  <div className="text-sm font-black leading-none sm:text-lg">Dream Big...</div>
+                  <div className="text-sm font-black leading-none sm:text-lg">Win Big!</div>
+                </div>
               </div>
             </div>
-            <JackpotNotifyButton className="shrink-0 mt-1" />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              href="/jackpots/results"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-950/50 px-3 py-1.5 rounded-full transition-colors"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              View Past Jackpot Results &amp; Winning Combinations
+          </section>
+
+          {/* ── Live board ── */}
+          <JackpotsBoard />
+
+          {/* ── All jackpot pages ── */}
+          <section className="jp-card p-2.5 sm:p-3">
+            <h2 className="jp-sub mb-2">All Jackpot Pages</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {SUPPORTED_BOOKMAKERS.map((bk) =>
+                bk.jackpotTypes.map((type) => {
+                  const typeSlug = type.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+                  return (
+                    <Link
+                      key={`${bk.slug}-${typeSlug}`}
+                      href={`/jackpots/${bk.slug}/${typeSlug}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] font-semibold text-[#dbe7ff] transition-colors hover:bg-white/10"
+                    >
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: bk.color }} />
+                      {bk.name} {type}
+                    </Link>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          {/* ── SEO copy ── */}
+          <section className="jp-card space-y-2 p-3 sm:p-4">
+            <h2 className="text-sm font-bold text-white">Free Jackpot Predictions for All Kenyan Bookmakers</h2>
+            <p className="text-[11px] leading-relaxed text-[#a9bce0] sm:text-xs">
+              Betcheza publishes <strong className="text-white">free AI jackpot predictions</strong> for every major Kenyan bookmaker jackpot, including the
+              <strong className="text-white"> SportPesa Mega Jackpot (17 games)</strong>, SportPesa Midweek Jackpot,
+              <strong className="text-white"> Betika Grand Jackpot</strong>, Betika Midweek Jackpot, OdiBets Jackpot Bonanza,
+              Mozzartbet Mega Jackpot, and Betin Grand Jackpot. Our AI analyses form, head-to-head records and odds to generate
+              <strong className="text-white"> banker picks</strong> and confidence ratings for each game — all free.
+            </p>
+            <p className="text-[11px] leading-relaxed text-[#a9bce0] sm:text-xs">
+              The <strong className="text-white">SportPesa Mega Jackpot prediction today</strong> is our most popular page, covering all 17 games with
+              AI confidence ratings. We also provide <strong className="text-white">SportPesa Midweek Jackpot tips</strong> and
+              <strong className="text-white"> Betika Grand Jackpot analysis</strong> for every round. Use our
+              <strong className="text-white"> jackpot banker tips</strong> to find the most predictable games and double-chance options for trickier fixtures.
+            </p>
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <Link href="/jackpots/results" className="jp-btn-ghost px-3 py-1.5 text-[11px]">
+              ✅ Past Results &amp; Winning Combinations
             </Link>
+            <p className="text-[10px] text-[#93a7ca]">
+              AI picks are for information only. Play responsibly. Helpline <strong className="text-[#dbe7ff]">0800 723 253</strong>.
+            </p>
           </div>
-        </div>
-
-        {/* Featured jackpots — server-rendered strong internal links for crawlers */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* SportPesa Mega Jackpot spotlight */}
-          <Link
-            href="/jackpots/sportpesa/mega-jackpot"
-            className="group flex items-center gap-3 rounded-xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/30 px-4 py-3 hover:border-green-400 hover:bg-green-100 dark:hover:bg-green-950/50 transition-all"
-          >
-            <div className="h-10 w-10 rounded-lg bg-green-600 flex items-center justify-center shrink-0">
-              <Trophy className="h-5 w-5 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-bold text-sm text-green-800 dark:text-green-300 leading-tight">SportPesa Mega Jackpot Prediction Today</p>
-              <p className="text-xs text-green-700 dark:text-green-400 mt-0.5">17 games · KES 100M+ prize · Free AI picks</p>
-            </div>
-            <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0 ml-auto" />
-          </Link>
-          {/* SportPesa Midweek Jackpot spotlight */}
-          <Link
-            href="/jackpots/sportpesa/midweek-jackpot"
-            className="group flex items-center gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 hover:border-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/50 transition-all"
-          >
-            <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
-              <Trophy className="h-5 w-5 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-bold text-sm text-blue-800 dark:text-blue-300 leading-tight">SportPesa Midweek Jackpot Prediction Today</p>
-              <p className="text-xs text-blue-700 dark:text-blue-400 mt-0.5">13 games · KES 15M+ prize · Free AI picks</p>
-            </div>
-            <CheckCircle2 className="h-4 w-4 text-blue-500 shrink-0 ml-auto" />
-          </Link>
-        </div>
-
-        {/* Quick nav to all jackpot type pages — SEO-rich server-rendered links */}
-        <div className="flex flex-wrap gap-2">
-          {SUPPORTED_BOOKMAKERS.map(bk =>
-            bk.jackpotTypes.map(type => {
-              const typeSlug = type.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-              return (
-                <Link
-                  key={`${bk.slug}-${typeSlug}`}
-                  href={`/jackpots/${bk.slug}/${typeSlug}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 hover:bg-muted px-3 py-1 text-xs font-medium transition-colors"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: bk.color }} />
-                  {bk.name} {type}
-                </Link>
-              );
-            })
-          )}
-        </div>
-
-        <BookmakerCards />
-
-        {/* SEO content section */}
-        <div className="space-y-4 border-t pt-4">
-          <h2 className="text-base font-bold">Free Jackpot Predictions for All Kenyan Bookmakers</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Betcheza publishes <strong>free AI jackpot predictions</strong> for every major Kenyan bookmaker jackpot, including the
-            <strong> SportPesa Mega Jackpot (17 games)</strong>, SportPesa Midweek Jackpot,
-            <strong> Betika Grand Jackpot</strong>, Betika Midweek Jackpot, OdiBets Jackpot Bonanza,
-            Mozzartbet Mega Jackpot, and Betin Grand Jackpot.
-            Our AI analyses form, head-to-head records, and odds to generate <strong>banker picks</strong> and
-            confidence ratings for each game — all free.
-          </p>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            The <strong>SportPesa Mega Jackpot prediction today</strong> is our most popular page, covering all 17 games with
-            AI confidence ratings. We also provide <strong>SportPesa Midweek Jackpot tips</strong> and
-            <strong> Betika Grand Jackpot analysis</strong> for every round.
-            Use our <strong>jackpot banker tips</strong> to identify the most predictable games and
-            double-chance options for trickier fixtures.
-          </p>
-        </div>
-
-        <div className="pt-2 border-t text-center">
-          <p className="text-xs text-muted-foreground max-w-xl mx-auto">
-            <strong className="text-foreground">Disclaimer:</strong> AI predictions are for informational purposes only and do not guarantee wins. Please gamble responsibly. Kenya helpline: <strong>0800 723 253</strong> (free, 24/7).
-          </p>
         </div>
       </div>
     </>

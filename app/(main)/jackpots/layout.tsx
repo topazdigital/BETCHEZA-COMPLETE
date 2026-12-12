@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { JP_CSS } from '@/components/jackpots/jackpot-theme';
 
 export const metadata: Metadata = {
   title: 'Best Jackpot Predictions Kenya Today | Free AI Tips — Betcheza',
@@ -67,5 +68,10 @@ export const metadata: Metadata = {
 };
 
 export default function JackpotsLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return (
+    <>
+      <style>{JP_CSS}</style>
+      {children}
+    </>
+  );
 }
