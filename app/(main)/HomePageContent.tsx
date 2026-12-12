@@ -52,6 +52,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { HomeHero } from '@/components/home/home-hero';
 import { matchToSlug } from '@/lib/utils/match-url';
 import { tipsterHref } from '@/lib/utils/slug';
+import { rankTopMatches, hasTopFixture, isTopFixture } from '@/lib/utils/match-priority';
 import { StrategyPromo } from '@/components/home/strategy-promo';
 
 const PanelSkeleton = () => (
@@ -316,7 +317,26 @@ export default function HomePageContent({ initialHomeData }: { initialHomeData?:
   }, [matches]);
 
   const isTestData = todayMatches.length === 0 && upcomingMatches.length === 0;
-  const cardMatches = todayMatches.length > 0 ? todayMatches : upcomingMatches.length > 0 ? upcomingMatches : TEST_MATCHES;
+
+  // "Today's Top Matches" always leads with the big clubs and the big
+  // competitions. On a quiet day (no elite fixture) we show the NEXT big
+  // games instead of a list of small leagues, so the card is never weak.
+  const rankPool = todayMatches.length > 0 ? todayMatches : upcomingMatches;
+  const rankedToday = useMemo(() => rankTopMatches(rankPool, 3), [rankPool]);
+  const nextBigMatches = useMemo(
+    () => rankTopMatches(upcomingMatches.filter(isTopFixture), 3),
+    [upcomingMatches],
+  );
+  const quietDay =
+    rankedToday.length > 0 && !hasTopFixture(rankedToday) && nextBigMatches.length > 0;
+  const cardMatches: Match[] =
+    quietDay
+      ? nextBigMatches
+      : rankedToday.length > 0
+        ? rankedToday
+        : upcomingMatches.length > 0
+          ? upcomingMatches
+          : TEST_MATCHES;
   const tipSource = cardMatches.length > 0 ? cardMatches : TEST_MATCHES;
 
   return (
@@ -353,7 +373,12 @@ export default function HomePageContent({ initialHomeData }: { initialHomeData?:
       <div className="mx-auto mt-4 w-full max-w-7xl space-y-4 px-3 sm:px-4">
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <HomeTopMatchesCard matches={cardMatches} isLoading={isLoading} isTest={isTestData} />
+            <HomeTopMatchesCard
+              matches={cardMatches}
+              isLoading={isLoading}
+              isTest={isTestData}
+              mode={quietDay ? 'watchlist' : 'today'}
+            />
           </div>
           <div className="lg:col-span-4">
             <HomeTopTipstersCard tipsters={topTipsters} />

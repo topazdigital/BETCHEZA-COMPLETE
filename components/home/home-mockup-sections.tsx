@@ -36,12 +36,12 @@ export function LatestTipsCard({ matches }: { matches: Match[] }) {
   return (
     <section className="flex h-full flex-col rounded-xl bg-[#f4f6fb] p-4 text-[#0b1e46] shadow-lg shadow-black/20">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Megaphone className="h-5 w-5 text-[#1d4ed8]" />
-          <h2 className="text-[17px] font-extrabold tracking-tight">Latest Betting Tips</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <Megaphone className="h-5 w-5 shrink-0 text-[#1d4ed8]" />
+          <h2 className="truncate text-[15px] font-extrabold tracking-tight sm:text-[17px]">Latest Betting Tips</h2>
         </div>
-        <Link href="/tips" className="flex items-center gap-0.5 text-[11px] font-semibold text-[#1d4ed8] hover:underline">
-          View All Tips
+        <Link href="/tips" className="flex shrink-0 items-center gap-0.5 text-[10px] font-semibold text-[#1d4ed8] hover:underline sm:text-[11px]">
+          View All
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -69,7 +69,9 @@ export function LatestTipsCard({ matches }: { matches: Match[] }) {
             const odds = pick?.price ?? Math.min(match.odds?.home ?? 0, match.odds?.away ?? 0);
             return (
               <li key={match.id} className="flex items-center gap-2.5 py-2 first:pt-0 last:pb-0">
-                <span className="w-3 shrink-0 text-[11px] font-semibold text-slate-400">{index + 1}</span>
+                <span className="hidden w-3 shrink-0 text-[11px] font-semibold text-slate-400 sm:block">
+                  {index + 1}
+                </span>
                 <div className="flex shrink-0 flex-col gap-0.5">
                   <TeamLogo
                     teamName={match.homeTeam.name}
@@ -102,14 +104,17 @@ export function LatestTipsCard({ matches }: { matches: Match[] }) {
                     )}
                   </p>
                 </Link>
-                <span className="shrink-0 rounded-md bg-[#cfddfb] px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-[#1d4ed8]">
-                  {odds > 0 ? odds.toFixed(2) : '—'}
-                </span>
-                <span
-                  className="shrink-0 rounded-md bg-[#22c55e] px-2.5 py-1 text-[10px] font-extrabold text-white"
-                  title="Model confidence"
-                >
-                  {pick ? `${pick.confidence}%` : '—'}
+                {/* Odds and confidence stack so the row never overflows a phone. */}
+                <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span className="rounded-md bg-[#cfddfb] px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#1d4ed8] sm:px-2.5 sm:py-1 sm:text-[11px]">
+                    {odds > 0 ? odds.toFixed(2) : '—'}
+                  </span>
+                  <span
+                    className="rounded-md bg-[#22c55e] px-1.5 py-0.5 text-[9px] font-extrabold text-white sm:px-2.5 sm:text-[10px]"
+                    title="Model confidence"
+                  >
+                    {pick ? `${pick.confidence}%` : '—'}
+                  </span>
                 </span>
               </li>
             );

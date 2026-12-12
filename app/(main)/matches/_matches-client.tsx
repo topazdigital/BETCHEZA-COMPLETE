@@ -20,7 +20,7 @@ import { MatchCardNew } from '@/components/matches/match-card-new';
 import { MatchRowLight } from '@/components/matches/match-row-light';
 import { MatchPreviewDialog, type PreviewMatch } from '@/components/matches/match-preview-dialog';
 import { FlagIcon } from '@/components/ui/flag-icon';
-import { SportIcon, LeagueFlag } from '@/components/ui/team-logo';
+import { SportIcon, LeagueFlag, LeagueLogo } from '@/components/ui/team-logo';
 import { getSportIcon } from '@/lib/sports-data';
 import { Spinner } from '@/components/ui/spinner';
 import { useMatches, useMatchStats } from '@/lib/hooks/use-matches';
@@ -813,7 +813,7 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                       <div key={key} className="border-t border-slate-100 first:border-t-0">
                         <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 sm:px-4">
                           <Link href={leagueHref} className="group flex min-w-0 items-center gap-1.5">
-                            <LeagueFlag countryCode={league.countryCode} size="xs" />
+                            <LeagueLogo leagueName={league.name} leagueId={league.id} size="xs" className="rounded-sm" />
                             <span className="truncate text-[11px] font-bold text-[#0b1e46] group-hover:text-[#1d4ed8]">
                               {league.name}
                             </span>
@@ -875,7 +875,7 @@ function MatchesContent({ initialMatches }: { initialMatches?: Match[] }) {
                       href={`/leagues/${league.slug}`}
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1d4ed8]"
                     >
-                      <FlagIcon countryCode={league.countryCode} size="sm" />
+                      <LeagueLogo leagueName={league.name} size="xs" className="rounded-sm" />
                       <span className="truncate">{league.name}</span>
                       <ChevronRight className="ml-auto h-3 w-3 shrink-0 text-slate-300" />
                     </Link>

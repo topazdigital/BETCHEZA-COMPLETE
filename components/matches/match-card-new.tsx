@@ -32,16 +32,25 @@ function useLiveCardMinute(
   period?: string,
 ): number {
   const [minute, setMinute] = useState(storedMinute ?? 0);
+  const anchorRef = useRef({ minute: storedMinute ?? 0, at: Date.now() });
 
-  // Always sync to the API minute — no local interpolation.
-  // The live hook refreshes every 10s so the API minute is authoritative.
+  // Sync to the API minute, then tick locally so the clock keeps moving
+  // between polls instead of sitting still for 10 seconds.
   useEffect(() => {
-    if (status === 'halftime' || status === 'ht') {
-      setMinute(45);
-    } else {
-      setMinute(storedMinute ?? 0);
-    }
+    const base = status === 'halftime' || status === 'ht' ? 45 : (storedMinute ?? 0);
+    anchorRef.current = { minute: base, at: Date.now() };
+    setMinute(base);
   }, [storedMinute, status]);
+
+  useEffect(() => {
+    if (!isMinuteTickingSport(sportSlug)) return;
+    if (status !== 'live' && status !== 'extra_time') return;
+    const id = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - anchorRef.current.at) / 60_000);
+      setMinute(Math.min(anchorRef.current.minute + elapsed, 120));
+    }, 15_000);
+    return () => clearInterval(id);
+  }, [storedMinute, status, sportSlug]);
 
   return minute;
 }
@@ -229,7 +238,7 @@ export function MatchCardNew({
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-live"></span>
                 </span>
                 <span className="text-[10px] font-bold leading-none text-live">
-                  {liveStatusLabel(match.sport.slug, statusForLabel, liveMinute)}
+                  {liveStatusLabel(match.sport.slug, statusForLabel, liveMinute, (match as { liveClock?: string }).liveClock)}
                 </span>
               </div>
             ) : (isFinished || isLikelyEnded) ? (
@@ -531,7 +540,7 @@ export function MatchCardNew({
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-live"></span>
               </span>
               <span className="text-xs font-bold text-live">
-                {liveStatusLabel(match.sport.slug, statusForLabel, liveMinute)}
+                                  {liveStatusLabel(match.sport.slug, statusForLabel, liveMinute, (match as { liveClock?: string }).liveClock)}
               </span>
             </div>
           ) : (isFinished || isLikelyEnded) ? (

@@ -76,16 +76,29 @@ function kickoffLabel(value: string | Date) {
   }).format(new Date(value));
 }
 
+function kickoffDayLabel(value: string | Date) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(value));
+}
+
 export function HomeTopMatchesCard({
   matches,
   isLoading,
   isTest,
+  mode = 'today',
 }: {
   matches: Match[];
   isLoading?: boolean;
   isTest?: boolean;
+  /** 'watchlist' shows the next big fixtures after a quiet day. */
+  mode?: 'today' | 'watchlist';
 }) {
   const rows = matches.slice(0, 3);
+  const isWatchlist = mode === 'watchlist';
   return (
     <CardShell
       icon={<Trophy className="h-5 w-5" />}
@@ -102,6 +115,11 @@ export function HomeTopMatchesCard({
       href="/matches"
       action="View All Matches"
     >
+      {isWatchlist && rows.length > 0 && (
+        <p className="mb-2 -mt-1 rounded-md bg-amber-400/10 px-2 py-1 text-[10px] font-semibold leading-snug text-amber-200">
+          Quiet day on the pitch — here are the next big fixtures.
+        </p>
+      )}
       {rows.length === 0 ? (
         <div className="flex h-[190px] flex-col items-center justify-center rounded-lg bg-white/5 px-4 text-center">
           <Clock className="h-6 w-6 text-blue-200/70" />
@@ -139,7 +157,9 @@ export function HomeTopMatchesCard({
                   <p className="text-[11px] font-bold tabular-nums text-white">
                     {kickoffLabel(match.kickoffTime)}
                   </p>
-                  <p className="text-[9px] text-blue-200/60">Today</p>
+                  <p className="text-[9px] leading-tight text-blue-200/60">
+                    {isWatchlist ? kickoffDayLabel(match.kickoffTime) : 'Today'}
+                  </p>
                 </div>
                 <div className="flex shrink-0 flex-col gap-0.5">
                   <TeamLogo

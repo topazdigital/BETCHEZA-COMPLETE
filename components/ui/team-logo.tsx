@@ -607,6 +607,19 @@ const LEAGUE_LOGOS: Record<string, string> = {
   'Kenya Premier League': 'https://media.api-sports.io/football/leagues/276.png',
   'Egyptian Premier League': 'https://media.api-sports.io/football/leagues/233.png',
   'Copa Libertadores': 'https://media.api-sports.io/football/leagues/13.png',
+  'Liga MX': 'https://media.api-sports.io/football/leagues/262.png',
+  'EFL Championship': 'https://media.api-sports.io/football/leagues/40.png',
+  'Conference League': 'https://media.api-sports.io/football/leagues/848.png',
+  'UEFA Conference League': 'https://media.api-sports.io/football/leagues/848.png',
+  'UEFA Nations League': 'https://media.api-sports.io/football/leagues/5.png',
+  'Copa America': 'https://media.api-sports.io/football/leagues/9.png',
+  'Africa Cup of Nations': 'https://media.api-sports.io/football/leagues/6.png',
+  'FIFA World Cup': 'https://media.api-sports.io/football/leagues/1.png',
+  'UEFA Euro': 'https://media.api-sports.io/football/leagues/4.png',
+  '2. Bundesliga': 'https://media.api-sports.io/football/leagues/79.png',
+  'Serie B': 'https://media.api-sports.io/football/leagues/136.png',
+  'Ligue 2': 'https://media.api-sports.io/football/leagues/62.png',
+  'Segunda Division': 'https://media.api-sports.io/football/leagues/141.png',
   
   // Basketball
   'NBA': 'https://media.api-sports.io/basketball/leagues/12.png',
@@ -631,9 +644,58 @@ const LEAGUE_LOGOS: Record<string, string> = {
   'F1': 'https://media.api-sports.io/formula-1/leagues/1.png',
 }
 
+/**
+ * Different feeds spell the same competition in different ways. Map the
+ * variants onto the canonical key used by LEAGUE_LOGOS so the badge is right.
+ */
+const LEAGUE_LOGO_ALIASES: Record<string, string> = {
+  'laliga': 'La Liga',
+  'laliga ea sports': 'La Liga',
+  'la liga ea sports': 'La Liga',
+  'spanish la liga': 'La Liga',
+  'primera division': 'La Liga',
+  'serie a tim': 'Serie A',
+  'serie a enilive': 'Serie A',
+  'italian serie a': 'Serie A',
+  'ligue 1 uber eats': 'Ligue 1',
+  "ligue 1 mcdonald's": 'Ligue 1',
+  'french ligue 1': 'Ligue 1',
+  '1. bundesliga': 'Bundesliga',
+  'german bundesliga': 'Bundesliga',
+  'ucl': 'Champions League',
+  'uefa champions league': 'Champions League',
+  'uel': 'Europa League',
+  'uefa europa league': 'Europa League',
+  'uecl': 'Conference League',
+  'europa conference league': 'Conference League',
+  'english premier league': 'Premier League',
+  'epl': 'Premier League',
+  'barclays premier league': 'Premier League',
+  'major league soccer': 'MLS',
+  'brasileirao': 'Brazilian Serie A',
+  'brasileirão': 'Brazilian Serie A',
+  'süper lig': 'Turkish Super Lig',
+  'turkish süper lig': 'Turkish Super Lig',
+  'j1 league': 'J1 League',
+  'j league': 'J1 League',
+  'efl championship': 'EFL Championship',
+  'sky bet championship': 'EFL Championship',
+}
+
+/** Find the logo URL for a league name, tolerating spelling variants. */
+export function getLeagueLogoUrl(leagueName?: string): string | undefined {
+  if (!leagueName) return undefined
+  const key = leagueName.trim().toLowerCase()
+  const alias = LEAGUE_LOGO_ALIASES[key]
+  if (alias && LEAGUE_LOGOS[alias]) return LEAGUE_LOGOS[alias]
+  if (LEAGUE_LOGOS[leagueName.trim()]) return LEAGUE_LOGOS[leagueName.trim()]
+  const match = Object.keys(LEAGUE_LOGOS).find((k) => k.toLowerCase() === key)
+  return match ? LEAGUE_LOGOS[match] : undefined
+}
+
 export function LeagueLogo({ leagueName, leagueId, size = 'md', className }: LeagueLogoProps) {
   const [hasError, setHasError] = useState(false)
-  const logoUrl = LEAGUE_LOGOS[leagueName]
+  const logoUrl = getLeagueLogoUrl(leagueName)
   
   if (logoUrl && !hasError) {
     return (

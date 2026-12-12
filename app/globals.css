@@ -130,6 +130,22 @@
 }
 
 
+/* Auth modal sits on a navy header — keep its close button readable. */
+[data-slot="dialog-content"].bcz-auth-modal > [data-slot="dialog-close"] {
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 10;
+  color: #ffffff;
+  opacity: 0.9;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+[data-slot="dialog-content"].bcz-auth-modal > [data-slot="dialog-close"]:hover {
+  background: rgba(255, 255, 255, 0.28);
+  opacity: 1;
+}
+
 /* ── Light surface scope (used by the matches, match and strategy pages) ── */
 .light-scope {
   color-scheme: light;

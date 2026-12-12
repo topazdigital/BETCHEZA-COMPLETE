@@ -24,7 +24,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { useAuthModal } from "@/contexts/auth-modal-context"
 import { Spinner } from "@/components/ui/spinner"
-import { TeamLogo } from "@/components/ui/team-logo"
+import { TeamLogo, LeagueLogo } from "@/components/ui/team-logo"
 import { PlayerAvatar } from "@/components/ui/player-avatar"
 import { cn } from "@/lib/utils"
 import { teamHref, playerHref, tipsterHref, slugify } from "@/lib/utils/slug"
@@ -1042,7 +1042,7 @@ export default function MatchDetailPage({ params }: PageProps) {
   useEffect(() => {
     const tab = searchParams?.get('tab')
     if (!tab) return
-    const allowed = ['overview', 'stats', 'h2h', 'standings', 'form', 'odds', 'tips', 'news']
+    const allowed = ['overview', 'stats', 'h2h', 'standings', 'form', 'odds', 'lineups', 'tips', 'news']
     if (!allowed.includes(tab)) return
     setActiveTab(tab)
     const scroll = window.setTimeout(() => {
@@ -1054,6 +1054,16 @@ export default function MatchDetailPage({ params }: PageProps) {
     }, 200)
     return () => window.clearTimeout(scroll)
   }, [searchParams])
+
+  // Keep the selected tab visible in the horizontal tab strip on phones.
+  useEffect(() => {
+    const list = document.getElementById('match-tabs')
+    if (!list) return
+    const active = list.querySelector<HTMLElement>(`[role="tab"][data-state="active"]`)
+    if (!active) return
+    const left = active.offsetLeft - list.clientWidth / 2 + active.clientWidth / 2
+    list.scrollTo({ left: Math.max(0, left), behavior: 'smooth' })
+  }, [activeTab])
 
   // Auto-open the tip modal when ?action=tip is in the URL
   // Also reads ?marketKey + ?outcome + ?odds for pre-fill (used by bet slip "Post as Tip")
@@ -1195,7 +1205,7 @@ export default function MatchDetailPage({ params }: PageProps) {
   )
   const sportSlug = match?.sport.slug || 'soccer'
   const ticksByMinute = isMinuteTickingSport(sportSlug)
-  const liveLabel = liveStatusLabel(sportSlug, match?.status || '', liveMinute)
+  const liveLabel = liveStatusLabel(sportSlug, match?.status || '', liveMinute, liveClock)
 
   // Show a spinner while: (a) first load, or (b) an error occurred but we're
   // still within the 19 s cold-cache retry window (server waits 2 s + retries).
@@ -1283,17 +1293,22 @@ export default function MatchDetailPage({ params }: PageProps) {
       }`
     : undefined
   const venueLabel = [match.venue, match.venueCity].filter(Boolean).join(', ')
-  const overviewText = `${match.homeTeam.name} host ${match.awayTeam.name}${venueLabel ? ` at ${venueLabel}` : ''} in the ${match.league.name}. ${match.homeTeam.name} have won ${homeFormStats.wins} of their last ${homeFormStats.total || 5}, and ${match.awayTeam.name} have won ${awayFormStats.wins} of their last ${awayFormStats.total || 5}. Our model rates ${pick ? `${pick.label} at ${pick.confidence}%` : 'this match as too close to call'}.`
+  // Never claim "won 0 of their last 5" when the feed simply has no form.
+  const formSentence = (name: string, stats: { wins: number; total: number }) =>
+    stats.total > 0
+      ? `${name} have won ${stats.wins} of their last ${stats.total}`
+      : `No recent form is published for ${name}`
+  const overviewText = `${match.homeTeam.name} host ${match.awayTeam.name}${venueLabel ? ` at ${venueLabel}` : ''} in the ${match.league.name}. ${formSentence(match.homeTeam.name, homeFormStats)}. ${formSentence(match.awayTeam.name, awayFormStats)}. Our model rates ${pick ? `${pick.label} at ${pick.confidence}%` : 'this match as too close to call'}.`
   const keyFacts = [
-    `${match.homeTeam.name} have won ${homeFormStats.wins} of their last ${homeFormStats.total || 5} matches.`,
-    `${match.awayTeam.name} have won ${awayFormStats.wins} of their last ${awayFormStats.total || 5} matches.`,
+    `${formSentence(match.homeTeam.name, homeFormStats)}.`,
+    `${formSentence(match.awayTeam.name, awayFormStats)}.`,
     h2hGames.length
       ? `${match.homeTeam.name} lead the recent meetings ${h2hHomeWins}-${h2hAwayWins} (${h2hDraws} drawn).`
       : 'No recent head-to-head record for this fixture.',
   ]
   const tabTriggerClass = 'h-full !flex-auto shrink-0 whitespace-nowrap rounded-md px-2.5 py-0 text-[11px] font-bold text-white/80 transition data-[state=active]:bg-white data-[state=active]:text-[#0b2a5c] data-[state=active]:shadow sm:px-3 md:text-xs'
   const tipAnalysis = pick
-    ? `${pick.label} is the strongest value in the ${pick.market} market at ${pick.price.toFixed(2)} (${pick.confidence}% model confidence). ${match.homeTeam.name} come in with ${homeFormStats.wins} wins from their last ${homeFormStats.total || 5}, ${match.awayTeam.name} with ${awayFormStats.wins}.`
+    ? `${pick.label} is the strongest value in the ${pick.market} market at ${pick.price.toFixed(2)} (${pick.confidence}% model confidence). ${formSentence(match.homeTeam.name, homeFormStats)}; ${formSentence(match.awayTeam.name, awayFormStats).toLowerCase()}.`
     : 'Our model has no clear edge on this match. Check the odds and tips tabs before you bet.'
 
   return (
@@ -1400,7 +1415,11 @@ export default function MatchDetailPage({ params }: PageProps) {
             </TabsTrigger>
             <TabsTrigger value="odds" className={tabTriggerClass}>
               <Activity className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
-              Odds Comparison
+              Odds
+            </TabsTrigger>
+            <TabsTrigger value="lineups" className={tabTriggerClass}>
+              <Shirt className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
+              Lineups
             </TabsTrigger>
             <TabsTrigger value="tips" className={tabTriggerClass}>
               <Lightbulb className="mr-1 hidden h-3.5 w-3.5 sm:inline" />
@@ -1722,7 +1741,7 @@ export default function MatchDetailPage({ params }: PageProps) {
                     <h3 className="flex items-center gap-2 text-sm font-bold">
                       <Users className="h-4 w-4 text-primary" />Head to Head
                     </h3>
-                    <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setActiveTab('stats')}>View all</Button>
+                    <Button variant="ghost" size="sm" className="text-xs h-7" onClick={() => setActiveTab('h2h')}>View all</Button>
                   </div>
                   <div className="space-y-2">
                     {h2h.slice(0, 3).map((g, i) => (
@@ -1894,8 +1913,8 @@ export default function MatchDetailPage({ params }: PageProps) {
                     {isAuthenticated ? "Be the first tipster — use the form below." : "Sign in to be the first tipster on this match."}
                   </p>
                   {!isAuthenticated && !authLoading && (
-                    <Button asChild className="mt-5">
-                      <Link href={`/login?redirect=/matches/${encodeURIComponent(id)}`}>Sign in to add a tip</Link>
+                    <Button className="mt-5" onClick={() => openAuthModal('login')}>
+                      Sign in to add a tip
                     </Button>
                   )}
                 </CardContent>
@@ -2420,6 +2439,32 @@ export default function MatchDetailPage({ params }: PageProps) {
           {/* ─── RIGHT RAIL (xl+) ─── */}
           <aside className="hidden xl:block">
             <div className="sticky top-4 space-y-4">
+              {!isLive && !isFinished && !isPostponed && (
+                <PreMatchRailCard
+                  kickoffTime={String(match.kickoffTime)}
+                  timezone={timezone}
+                  leagueName={match.league.name}
+                  leagueId={(match.league as { id?: number }).id}
+                  leagueSlug={match.league.slug}
+                  homeName={match.homeTeam.name.trim()}
+                  awayName={match.awayTeam.name.trim()}
+                  homeLogo={match.homeTeam.logo}
+                  awayLogo={match.awayTeam.logo}
+                  homeForm={match.homeTeam.form}
+                  awayForm={match.awayTeam.form}
+                  homePosition={ordinal(homeStanding?.position)}
+                  awayPosition={ordinal(awayStanding?.position)}
+                  h2h={{
+                    games: h2hGames.length,
+                    homeWins: h2hHomeWins,
+                    draws: h2hDraws,
+                    awayWins: h2hAwayWins,
+                  }}
+                  venue={venueLabel}
+                  tv={match.broadcasts?.length ? match.broadcasts.join(', ') : undefined}
+                  keyFacts={keyFacts}
+                />
+              )}
               {pick && (
                 <MatchPredictionCard
                   label={pick.label}
@@ -2858,6 +2903,202 @@ function MarketsSection({ match, isFinished, isPostponed, onShareTip }: { match:
 // ===== Right rail =====
 
 /**
+ * Pre-match rail card.
+ *
+ * Before kick-off the right column used to hold nothing but the pick and an
+ * empty market list, so desktop showed a long blank strip. This card fills
+ * that space with the things a punter checks before the whistle: how long
+ * until kick-off, where it is played, recent form, the head-to-head record,
+ * table places and the key facts.
+ */
+function PreMatchRailCard({
+  kickoffTime,
+  timezone,
+  leagueName,
+  leagueId,
+  leagueSlug,
+  homeName,
+  awayName,
+  homeLogo,
+  awayLogo,
+  homeForm,
+  awayForm,
+  homePosition,
+  awayPosition,
+  h2h,
+  venue,
+  tv,
+  keyFacts,
+}: {
+  kickoffTime: string
+  timezone: string
+  leagueName: string
+  leagueId?: number
+  leagueSlug?: string
+  homeName: string
+  awayName: string
+  homeLogo?: string
+  awayLogo?: string
+  homeForm?: string
+  awayForm?: string
+  homePosition?: string
+  awayPosition?: string
+  h2h: { games: number; homeWins: number; draws: number; awayWins: number }
+  venue?: string
+  tv?: string
+  keyFacts: string[]
+}) {
+  const [now, setNow] = useState<number | null>(null)
+
+  useEffect(() => {
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+
+  const kickoffMs = new Date(kickoffTime).getTime()
+  const remaining = now === null ? 0 : Math.max(0, kickoffMs - now)
+  const days = Math.floor(remaining / 86_400_000)
+  const hours = Math.floor((remaining % 86_400_000) / 3_600_000)
+  const minutes = Math.floor((remaining % 3_600_000) / 60_000)
+  const seconds = Math.floor((remaining % 60_000) / 1000)
+  const started = now !== null && remaining === 0
+
+  const formRow = (form: string | undefined) => {
+    const chars = (form || '').replace(/[^WwDdLl]/g, '').slice(-5).toUpperCase().split('')
+    if (chars.length === 0) return <span className="text-[10px] text-slate-400">No form</span>
+    return (
+      <span className="flex gap-0.5">
+        {chars.map((r, i) => (
+          <span
+            key={i}
+            className={cn(
+              'flex h-4 w-4 items-center justify-center rounded text-[9px] font-bold text-white',
+              r === 'W' ? 'bg-emerald-500' : r === 'D' ? 'bg-amber-500' : 'bg-rose-500',
+            )}
+          >
+            {r}
+          </span>
+        ))}
+      </span>
+    )
+  }
+
+  const totalH2h = h2h.homeWins + h2h.draws + h2h.awayWins || 1
+  const leagueHref = leagueSlug ? `/competitions/${leagueSlug}` : '/competitions'
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#c7d9f8] bg-white shadow-sm">
+      <div className="flex items-center gap-2 bg-[linear-gradient(100deg,#0b2450_0%,#123a86_100%)] px-3 py-2 text-white">
+        <Clock className="h-3.5 w-3.5 text-blue-200" />
+        <p className="flex-1 text-[11px] font-extrabold uppercase tracking-wide">Before kick-off</p>
+        <Link href={leagueHref} className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-blue-100 hover:text-white">
+          <LeagueLogo leagueName={leagueName} leagueId={leagueId} size="xs" />
+          <span className="max-w-[110px] truncate">{leagueName}</span>
+        </Link>
+      </div>
+
+      {/* Countdown */}
+      <div className="px-3 pt-3">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          {started ? 'Starting now' : 'Kick-off in'}
+        </p>
+        <div className="mt-1 flex items-end gap-1.5">
+          {(days > 0 || started
+            ? [
+                { v: days, l: 'days' },
+                { v: hours, l: 'hrs' },
+                { v: minutes, l: 'min' },
+              ]
+            : [
+                { v: hours, l: 'hrs' },
+                { v: minutes, l: 'min' },
+                { v: seconds, l: 'sec' },
+              ]
+          ).map((block) => (
+            <span key={block.l} className="flex min-w-[42px] flex-1 flex-col items-center rounded-lg bg-[#eef4ff] py-1.5">
+              <span className="text-lg font-black leading-none tabular-nums text-[#0b2450]">
+                {now === null ? '—' : String(block.v).padStart(2, '0')}
+              </span>
+              <span className="mt-0.5 text-[9px] font-semibold uppercase text-slate-500">{block.l}</span>
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] font-semibold text-[#0b1e46]">
+          {new Intl.DateTimeFormat('en-GB', {
+            timeZone: timezone,
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          }).format(new Date(kickoffTime))}{' '}
+          · {formatTime(kickoffTime, timezone)}
+        </p>
+        {venue && (
+          <p className="mt-0.5 flex items-start gap-1 text-[10.5px] leading-snug text-slate-500">
+            <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+            <span className="min-w-0 truncate">{venue}</span>
+          </p>
+        )}
+        {tv && (
+          <p className="mt-0.5 flex items-start gap-1 text-[10.5px] leading-snug text-slate-500">
+            <Tv className="mt-0.5 h-3 w-3 shrink-0" />
+            <span className="min-w-0">{tv}</span>
+          </p>
+        )}
+      </div>
+
+      {/* Form */}
+      <div className="mx-3 mt-3 space-y-1.5 rounded-lg border border-slate-200 p-2">
+        <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Last 5</p>
+        <div className="flex items-center gap-1.5">
+          <TeamLogo teamName={homeName} logoUrl={homeLogo} size="xs" />
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#0b1e46]">{homeName}</span>
+          {homePosition && <span className="shrink-0 text-[9px] font-bold text-slate-400">{homePosition}</span>}
+          {formRow(homeForm)}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <TeamLogo teamName={awayName} logoUrl={awayLogo} size="xs" />
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#0b1e46]">{awayName}</span>
+          {awayPosition && <span className="shrink-0 text-[9px] font-bold text-slate-400">{awayPosition}</span>}
+          {formRow(awayForm)}
+        </div>
+      </div>
+
+      {/* Head to head */}
+      {h2h.games > 0 && (
+        <div className="mx-3 mt-2 rounded-lg border border-slate-200 p-2">
+          <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wide text-slate-400">
+            <span>Head to head</span>
+            <span>{h2h.games} games</span>
+          </div>
+          <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-slate-100">
+            <span className="bg-emerald-500" style={{ width: `${(h2h.homeWins / totalH2h) * 100}%` }} />
+            <span className="bg-slate-300" style={{ width: `${(h2h.draws / totalH2h) * 100}%` }} />
+            <span className="bg-rose-500" style={{ width: `${(h2h.awayWins / totalH2h) * 100}%` }} />
+          </div>
+          <p className="mt-1 text-[10px] font-semibold text-slate-500">
+            {homeName} {h2h.homeWins} · {h2h.draws} draw · {awayName} {h2h.awayWins}
+          </p>
+        </div>
+      )}
+
+      {/* What to watch */}
+      {keyFacts.length > 0 && (
+        <ul className="mx-3 mt-2 mb-3 space-y-1">
+          <li className="text-[9px] font-bold uppercase tracking-wide text-slate-400">What to watch</li>
+          {keyFacts.slice(0, 3).map((fact, i) => (
+            <li key={i} className="flex items-start gap-1.5 text-[10.5px] leading-snug text-slate-600">
+              <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-[#1d4ed8]" />
+              <span className="min-w-0">{fact}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/**
  * Right rail. The venue, competition, date, form and last meetings are already
  * in the Match Analysis tab and the Head to Head tab, so this column only
  * carries the pick and the live market list.
@@ -2873,7 +3114,17 @@ function MatchInfoRail({
   isPostponed?: boolean
   openTipWithPrefill?: (marketKey: string, outcome: { name: string; price: number }) => void
 }) {
-  if (!match.markets || match.markets.length === 0) return null
+  if (!match.markets || match.markets.length === 0) {
+    return (
+      <div className="rounded-xl border border-[#c7d9f8] bg-white p-3 text-center shadow-sm">
+        <Activity className="mx-auto h-5 w-5 text-[#93b4f7]" />
+        <p className="mt-1 text-[12px] font-bold text-[#0b1e46]">Markets not open yet</p>
+        <p className="mt-0.5 text-[10.5px] leading-snug text-slate-500">
+          Bookmaker prices appear here as soon as they are published.
+        </p>
+      </div>
+    )
+  }
   return (
     <MarketsSection
       match={match}

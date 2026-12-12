@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { MatchCardNew } from "@/components/matches/match-card-new"
+import { leagueDisplayName } from "@/lib/utils/league-name"
 import { ALL_SPORTS, getSportIcon } from "@/lib/sports-data"
 import { useLiveMatches } from "@/lib/hooks/use-matches"
 import { FlagIcon } from "@/components/ui/flag-icon"
@@ -90,7 +91,7 @@ export default function LivePage() {
       matches: typeof matches
     }> = {}
     filteredMatches.forEach(match => {
-      const leagueName = match.league?.name || 'Other'
+      const leagueName = leagueDisplayName(match.league?.name) || 'Other'
       const key = `${match.sportId}-${leagueName}`
       if (!groups[key]) {
         groups[key] = {

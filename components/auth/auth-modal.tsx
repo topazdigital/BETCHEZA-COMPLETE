@@ -219,58 +219,75 @@ export function AuthModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className={view === 'register' ? 'max-w-md w-[calc(100vw-1.5rem)] p-0 overflow-y-auto max-h-[90dvh]' : 'max-w-sm w-[calc(100vw-1.5rem)] p-0 overflow-y-auto max-h-[90dvh]'}>
-        <div className="bg-gradient-to-br from-primary/10 via-background to-background px-4 pt-4 pb-1.5">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <SiteLogo className="h-7 w-7 rounded-lg" />
-              {meta.title}
-            </DialogTitle>
-            <DialogDescription className="text-xs">{meta.desc}</DialogDescription>
+      <DialogContent
+        className={`bcz-auth-modal light-scope max-h-[92dvh] w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto rounded-2xl border border-[#c7d9f8] p-0 shadow-2xl ${view === 'register' ? 'max-w-md' : 'max-w-[26rem]'}`}
+        style={{ background: '#ffffff', color: '#0b1e46' }}
+      >
+        {/* Navy header band — same look as the site hero cards. */}
+        <div className="relative overflow-hidden bg-[linear-gradient(135deg,#0b2450_0%,#123a86_58%,#1d4ed8_100%)] px-4 pb-4 pt-4 text-white">
+          <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-white/15 blur-2xl" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-14 -left-8 h-28 w-28 rounded-full bg-amber-300/20 blur-2xl" />
+          <DialogHeader className="relative gap-1.5 text-left">
+            <div className="flex items-center gap-2.5 pr-8">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
+                <SiteLogo className="h-7 w-7 rounded-md" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-blue-200">Betcheza</p>
+                <DialogTitle className="truncate text-lg font-extrabold leading-tight text-white">
+                  {meta.title}
+                </DialogTitle>
+              </div>
+            </div>
+            <DialogDescription className="text-[11.5px] leading-snug text-blue-100">
+              {meta.desc}
+            </DialogDescription>
           </DialogHeader>
         </div>
 
-        <div className="px-4 pb-4 pt-2">
+        <div className="px-4 pb-4 pt-3">
           {view === 'login' && <LoginPanel />}
           {view === 'register' && <RegisterPanel />}
           {view === 'forgot' && <ForgotPanel />}
           {view === 'reset' && <ResetPanel />}
 
-          {view === 'login' && (
-            <p className="mt-5 text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{' '}
-              <button
-                type="button"
-                onClick={() => setView('register')}
-                className="font-medium text-primary hover:underline"
-              >
-                Sign up
-              </button>
-            </p>
-          )}
-          {view === 'register' && (
-            <p className="mt-5 text-center text-sm text-muted-foreground">
-              Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => setView('login')}
-                className="font-medium text-primary hover:underline"
-              >
-                Sign in
-              </button>
-            </p>
-          )}
-          {(view === 'forgot' || view === 'reset') && (
-            <p className="mt-5 text-center text-sm text-muted-foreground">
-              <button
-                type="button"
-                onClick={() => setView('login')}
-                className="font-medium text-primary hover:underline"
-              >
-                Back to sign in
-              </button>
-            </p>
-          )}
+          <div className="mt-4 border-t border-slate-200 pt-3">
+            {view === 'login' && (
+              <p className="text-center text-xs text-slate-500">
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => setView('register')}
+                  className="ml-1 rounded-full bg-[#eaf1fe] px-2.5 py-1 text-[11px] font-bold text-[#1d4ed8] transition hover:bg-[#dbe7fd]"
+                >
+                  Sign up free
+                </button>
+              </p>
+            )}
+            {view === 'register' && (
+              <p className="text-center text-xs text-slate-500">
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => setView('login')}
+                  className="ml-1 rounded-full bg-[#eaf1fe] px-2.5 py-1 text-[11px] font-bold text-[#1d4ed8] transition hover:bg-[#dbe7fd]"
+                >
+                  Sign in
+                </button>
+              </p>
+            )}
+            {(view === 'forgot' || view === 'reset') && (
+              <p className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setView('login')}
+                  className="rounded-full bg-[#eaf1fe] px-2.5 py-1 text-[11px] font-bold text-[#1d4ed8] transition hover:bg-[#dbe7fd]"
+                >
+                  Back to sign in
+                </button>
+              </p>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -348,7 +365,7 @@ function SocialButtons({ mode, role }: { mode: 'login' | 'register'; role?: 'bet
         <button
           type="button"
           onClick={() => go('google')}
-          className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-border bg-background px-3 py-1 text-xs font-medium hover:bg-muted"
+          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-[#0b1e46] shadow-sm transition hover:border-[#1d4ed8]/40 hover:bg-[#f5f8ff]"
         >
           <GoogleIcon />
           {verb} with Google
@@ -363,7 +380,7 @@ function SocialButtons({ mode, role }: { mode: 'login' | 'register'; role?: 'bet
                 key={provider}
                 type="button"
                 onClick={() => go(provider)}
-                className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium hover:bg-muted"
+                className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#0b1e46] shadow-sm transition hover:border-[#1d4ed8]/40 hover:bg-[#f5f8ff]"
                 title={`${verb} with ${PROVIDER_LABEL[provider]}`}
               >
                 <Icon />
@@ -611,16 +628,16 @@ function LoginPanel() {
         )}
 
         {/* Login method tabs */}
-        <div className="flex rounded-lg border border-border overflow-hidden text-[11px]">
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-[11px]">
           {(['email', 'phone', 'username'] as LoginTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => handleTabChange(tab)}
-              className={`flex-1 py-1.5 font-medium transition-colors capitalize ${
+              className={`flex-1 rounded-lg py-1.5 font-bold transition-all ${
                 loginTab === tab
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  ? 'bg-[#1d4ed8] text-white shadow-sm'
+                  : 'text-slate-500 hover:text-[#0b1e46]'
               }`}
             >
               {tabLabels[tab]}
